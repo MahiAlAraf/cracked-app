@@ -1,0 +1,251 @@
+package com.cracked.app
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+
+data class Question(
+    val prompt: String,
+    val options: List<String>,
+    val answer: String,
+    val explain: String,
+    val code: String = ""
+) {
+    val isChoice: Boolean get() = options.isNotEmpty()
+}
+
+data class Lesson(
+    val title: String,
+    val points: Int,
+    val body: String,
+    val code: String,
+    val problems: List<Question>
+)
+
+data class Course(
+    val id: String,
+    val name: String,
+    val tagline: String,
+    val lessons: List<Lesson>,
+    val extra: List<Question>
+) {
+    val allQuestions: List<Question> get() = lessons.flatMap { it.problems } + extra
+}
+
+data class Certificate(
+    val id: String,
+    val courseId: String,
+    val courseName: String,
+    val holder: String,
+    val email: String,
+    val scorePercent: Int,
+    val issuedMillis: Long,
+    val citation: String
+)
+
+data class Award(val points: Int, val levelUp: Boolean)
+
+val LEVEL_NAMES = listOf("BEGINNER", "NOVICE", "INTERMEDIATE", "PROFICIENT", "ADVANCED")
+val LEVEL_MIN = listOf(0, 20, 50, 85, 110)
+
+fun levelIndex(points: Int): Int {
+    var level = 0
+    for (i in LEVEL_MIN.indices) {
+        if (points >= LEVEL_MIN[i]) level = i
+    }
+    return level
+}
+
+fun normalize(s: String): String = s.trim().lowercase().replace(Regex("\\s+"), "")
+
+object AppState {
+    private var prefs: SharedPreferences? = null
+    private var loaded = false
+
+    var name by mutableStateOf("")
+    var email by mutableStateOf("")
+    var dark by mutableStateOf(true)
+    var notifyOn by mutableStateOf(true)
+    var notifyHour by mutableIntStateOf(18)
+    var apiKey by mutableStateOf("")
+    var model by mutableStateOf("claude-sonnet-5-5")
+    var judgeUrl by mutableStateOf("https://ce.judge0.com")
+    var streak by mutableIntStateOf(0)
+    var lastDaily by mutableStateOf("")
+
+    val solved = mutableStateListOf<String>()
+    val lessonsDone = mutableStateListOf<String>()
+    val points = mutableStateMapOf<String, Int>()
+    val certs = mutableStateListOf<Certificate>()
+
+    fun init(context: Context) {
+        if (loaded) return
+        val p = context.getSharedPreferences("cracked", Context.MODE_PRIVATE)
+        prefs = p
+        name = p.getString("name", "") ?: ""
+        email = p.getString("email", "") ?: ""
+        dark = p.getBoolean("dark", true)
+        notifyOn = p.getBoolean("notifyOn", true)
+        notifyHour = p.getInt("notifyHour", 18)
+        apiKey = p.getString("apiKey", "") ?: ""
+        model = p.getString("model", "claude-sonnet-5-5") ?: "claude-sonnet-5-5"
+        judgeUrl = p.getString("judgeUrl", "https://ce.judge0.com") ?: "https://ce.judge0.com"
+        streak = p.getInt("streak", 0)
+        lastDaily = p.getString("lastDaily", "") ?: ""
+        readStrings(p.getString("solved", "[]"), solved)
+        readStrings(p.getString("lessonsDone", "[]"), lessonsDone)
+        points.clear()
+        val pj = JSONObject(p.getString("points", "{}") ?: "{}")
+        for (k in pj.keys()) points[k] = pj.getInt(k)
+        certs.clear()
+        val ca = JSONArray(p.getString("certs", "[]") ?: "[]")
+        for (i in 0 until ca.length()) {
+            val o = ca.getJSONObject(i)
+            certs.add(
+                Certificate(
+                    o.getString("id"), o.getString("courseId"), o.getString("courseName"),
+                    o.getString("holder"), o.getString("email"), o.getInt("score"),
+                    o.getLong("issued"), o.optString("citation", "")
+                )
+            )
+        }
+        loaded = true
+    }
+
+    private fun readStrings(json: String?, into: MutableList<String>) {
+        into.clear()
+        val arr = JSONArray(json ?: "[]")
+        for (i in 0 until arr.length()) into.add(arr.getString(i))
+    }
+
+    fun saveSettings() {
+        val e = prefs?.edit() ?: return
+        e.putString("name", name)
+        e.putString("email", email)
+        e.putBoolean("dark", dark)
+        e.putBoolean("notifyOn", notifyOn)
+        e.putInt("notifyHour", notifyHour)
+        e.putString("apiKey", apiKey)
+        e.putString("model", model)
+        e.putString("judgeUrl", judgeUrl)
+        e.apply()
+    }
+
+    fun saveProgress() {
+        val e = prefs?.edit() ?: return
+        e.putString("solved", JSONArray(solved.toList()).toString())
+        e.putString("lessonsDone", JSONArray(lessonsDone.toList()).toString())
+        val pj = JSONObject()
+        for ((k, v) in points) pj.put(k, v)
+        e.putString("points", pj.toString())
+        e.putInt("streak", streak)
+        e.putString("lastDaily", lastDaily)
+        e.apply()
+    }
+
+    private fun saveCerts() {
+        val e = prefs?.edit() ?: return
+        val arr = JSONArray()
+        for (c in certs) {
+            arr.put(
+                JSONObject()
+                    .put("id", c.id).put("courseId", c.courseId).put("courseName", c.courseName)
+                    .put("holder", c.holder).put("email", c.email).put("score", c.scorePercent)
+                    .put("issued", c.issuedMillis).put("citation", c.citation)
+            )
+        }
+        e.putString("certs", arr.toString())
+        e.apply()
+    }
+
+    fun hasProfile(): Boolean = name.isNotBlank() && email.isNotBlank()
+
+    fun saveProfile(newName: String, newEmail: String) {
+        name = newName
+        email = newEmail
+        saveSettings()
+    }
+
+    fun setDark(value: Boolean) {
+        dark = value
+        saveSettings()
+    }
+
+    // ---- progress -------------------------------------------------------
+
+    private fun key(cid: String, li: Int, pi: Int) = "$cid:$li:$pi"
+
+    fun isSolved(cid: String, li: Int, pi: Int): Boolean = solved.contains(key(cid, li, pi))
+
+    fun solvedCount(cid: String, li: Int): Int {
+        val lesson = Courses.byId(cid).lessons[li]
+        return lesson.problems.indices.count { isSolved(cid, li, it) }
+    }
+
+    fun pointsOf(cid: String): Int = points[cid] ?: 0
+
+    fun totalPoints(): Int = points.values.sum()
+
+    fun addPoints(cid: String, amount: Int): Boolean {
+        val before = levelIndex(pointsOf(cid))
+        points[cid] = pointsOf(cid) + amount
+        saveProgress()
+        return levelIndex(pointsOf(cid)) > before
+    }
+
+    fun awardProblem(cid: String, li: Int, pi: Int): Award {
+        val k = key(cid, li, pi)
+        if (solved.contains(k)) return Award(0, false)
+        solved.add(k)
+        val pts = Courses.byId(cid).lessons[li].points
+        val up = addPoints(cid, pts)
+        return Award(pts, up)
+    }
+
+    fun lessonDone(cid: String, li: Int): Boolean = lessonsDone.contains("$cid:$li")
+
+    fun markLessonDone(cid: String, li: Int) {
+        if (!lessonDone(cid, li)) {
+            lessonsDone.add("$cid:$li")
+            saveProgress()
+        }
+    }
+
+    fun allLessonsDone(cid: String): Boolean {
+        val c = Courses.byId(cid)
+        return c.lessons.indices.all { lessonDone(cid, it) }
+    }
+
+    fun courseStarted(cid: String): Boolean =
+        pointsOf(cid) > 0 || lessonsDone.any { it.startsWith("$cid:") }
+
+    fun dailyDoneToday(): Boolean = lastDaily == LocalDate.now().toString()
+
+    fun completeDaily() {
+        if (dailyDoneToday()) return
+        val today = LocalDate.now()
+        streak = if (lastDaily == today.minusDays(1).toString()) streak + 1 else 1
+        lastDaily = today.toString()
+        saveProgress()
+    }
+
+    fun issueCertificate(c: Certificate) {
+        if (certs.none { it.courseId == c.courseId }) {
+            certs.add(c)
+            saveCerts()
+        }
+    }
+
+    /** Deletes progress, points, streak and quiz history. Certificates are kept. */
+    fun clearHistory() {
+        solved.clear()
+        lessonsDone.clear()
+        points.clear()
+        streak = 0
+        lastDaily = ""
+        saveProgress()
+    }
+}
