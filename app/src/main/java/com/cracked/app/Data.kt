@@ -169,7 +169,7 @@ object AppState {
         saveSettings()
     }
 
-    fun setDark(value: Boolean) {
+    fun applyDark(value: Boolean) {
         dark = value
         saveSettings()
     }

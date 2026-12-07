@@ -45,8 +45,8 @@ fun SettingsScreen(back: () -> Unit) {
 
         SectionLabel("theme")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Dark", AppState.dark) { AppState.setDark(true) }
-            Chip("Light", !AppState.dark) { AppState.setDark(false) }
+            Chip("Dark", AppState.dark) { AppState.applyDark(true) }
+            Chip("Light", !AppState.dark) { AppState.applyDark(false) }
         }
 
         SectionLabel("daily quiz alert")
