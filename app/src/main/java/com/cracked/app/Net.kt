@@ -210,14 +210,13 @@ object Runner {
 }
 
 // ---------------------------------------------------------------------------
-// AI (Anthropic Messages API, called straight from the phone with your key)
+// AI (Anthropic, OpenAI, Gemini or any OpenAI-compatible server, called straight
+// from the phone with your own key)
 // ---------------------------------------------------------------------------
 
 class Attachment(val mime: String, val bytes: ByteArray)
 
 object Ai {
-    private const val ENDPOINT = "https://api.anthropic.com/v1/messages"
-
     private const val SOLVE_SYSTEM =
         "You are writing out the answers to a student's assignment so they can be copied by hand onto paper. " +
             "Solve every task or question you find. Write the way a student writes: plain text only, " +
@@ -225,63 +224,136 @@ object Ai {
             "Show the key working steps briefly. Keep lines fairly short. Write code plainly with space indentation. " +
             "Do not add any introduction or closing remarks."
 
-    private suspend fun call(system: String, content: JSONArray, maxTokens: Int): String =
+    private fun errorText(resp: String): String {
+        return try {
+            val err = JSONObject(resp).get("error")
+            if (err is JSONObject) err.optString("message", resp.take(200)) else err.toString()
+        } catch (e: Exception) {
+            resp.take(200)
+        }
+    }
+
+    private fun b64(a: Attachment): String = Base64.encodeToString(a.bytes, Base64.NO_WRAP)
+
+    private fun anthropic(key: String, model: String, system: String, text: String, att: Attachment?, maxTokens: Int): String {
+        val content = JSONArray()
+        if (att != null) {
+            val type = if (att.mime == "application/pdf") "document" else "image"
+            val source = JSONObject().put("type", "base64").put("media_type", att.mime).put("data", b64(att))
+            content.put(JSONObject().put("type", type).put("source", source))
+        }
+        content.put(JSONObject().put("type", "text").put("text", text))
+        val body = JSONObject()
+            .put("model", model)
+            .put("max_tokens", maxTokens)
+            .put("system", system)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+        val headers = mapOf(
+            "x-api-key" to key,
+            "anthropic-version" to "2023-06-01",
+            "content-type" to "application/json"
+        )
+        val (code, resp) = Http.send("POST", "https://api.anthropic.com/v1/messages", headers, body.toString(), 120000)
+        if (code !in 200..299) throw IllegalStateException("Anthropic $code: ${errorText(resp)}")
+        val arr = JSONObject(resp).getJSONArray("content")
+        val sb = StringBuilder()
+        for (i in 0 until arr.length()) {
+            val block = arr.getJSONObject(i)
+            if (block.optString("type") == "text") sb.append(block.getString("text"))
+        }
+        return sb.toString()
+    }
+
+    /** OpenAI and every server that speaks the same chat/completions format. */
+    private fun openAiStyle(
+        base: String, key: String, model: String, system: String, text: String,
+        att: Attachment?, maxTokens: Int, official: Boolean
+    ): String {
+        val parts = JSONArray()
+        parts.put(JSONObject().put("type", "text").put("text", text))
+        if (att != null) {
+            val uri = "data:${att.mime};base64,${b64(att)}"
+            if (att.mime == "application/pdf") {
+                val file = JSONObject().put("filename", "task.pdf").put("file_data", uri)
+                parts.put(JSONObject().put("type", "file").put("file", file))
+            } else {
+                parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", uri)))
+            }
+        }
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", system))
+            .put(JSONObject().put("role", "user").put("content", parts))
+        val body = JSONObject().put("model", model).put("messages", messages)
+        // The official API wants max_completion_tokens; other servers still use max_tokens.
+        body.put(if (official) "max_completion_tokens" else "max_tokens", maxTokens)
+        val headers = mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json")
+        val (code, resp) = Http.send("POST", base.trimEnd('/') + "/chat/completions", headers, body.toString(), 120000)
+        if (code !in 200..299) throw IllegalStateException("API $code: ${errorText(resp)}")
+        val choices = JSONObject(resp).getJSONArray("choices")
+        return choices.getJSONObject(0).getJSONObject("message").optString("content", "")
+    }
+
+    private fun gemini(key: String, model: String, system: String, text: String, att: Attachment?, maxTokens: Int): String {
+        val parts = JSONArray()
+        parts.put(JSONObject().put("text", text))
+        if (att != null) {
+            val data = JSONObject().put("mimeType", att.mime).put("data", b64(att))
+            parts.put(JSONObject().put("inlineData", data))
+        }
+        val body = JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+            .put("generationConfig", JSONObject().put("maxOutputTokens", maxTokens))
+        val headers = mapOf("x-goog-api-key" to key, "Content-Type" to "application/json")
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
+        val (code, resp) = Http.send("POST", url, headers, body.toString(), 120000)
+        if (code !in 200..299) throw IllegalStateException("Gemini $code: ${errorText(resp)}")
+        val candidates = JSONObject(resp).optJSONArray("candidates")
+        if (candidates == null || candidates.length() == 0) {
+            throw IllegalStateException("Gemini returned no answer (it may have been blocked).")
+        }
+        val outParts = candidates.getJSONObject(0).optJSONObject("content")?.optJSONArray("parts")
+            ?: return ""
+        val sb = StringBuilder()
+        for (i in 0 until outParts.length()) sb.append(outParts.getJSONObject(i).optString("text", ""))
+        return sb.toString()
+    }
+
+    private suspend fun call(system: String, text: String, att: Attachment?, maxTokens: Int): String =
         withContext(Dispatchers.IO) {
-            val body = JSONObject()
-                .put("model", AppState.model)
-                .put("max_tokens", maxTokens)
-                .put("system", system)
-                .put(
-                    "messages",
-                    JSONArray().put(JSONObject().put("role", "user").put("content", content))
-                )
-            val headers = mapOf(
-                "x-api-key" to AppState.apiKey.trim(),
-                "anthropic-version" to "2023-06-01",
-                "content-type" to "application/json"
-            )
-            val (code, resp) = Http.send("POST", ENDPOINT, headers, body.toString(), 120000)
-            if (code !in 200..299) {
-                val msg = try {
-                    JSONObject(resp).getJSONObject("error").getString("message")
-                } catch (e: Exception) {
-                    resp.take(200)
+            val provider = AiProviders.byId(AppState.aiProvider)
+            val key = (AppState.aiKeys[provider.id] ?: "").trim()
+            if (key.isEmpty()) throw IllegalStateException("No API key for ${provider.label}. Add it in AI Service.")
+            val model = (AppState.aiModels[provider.id] ?: "").trim().ifEmpty { provider.defaultModel }
+            val out = when (provider.id) {
+                "anthropic" -> anthropic(key, model, system, text, att, maxTokens)
+                "gemini" -> gemini(key, model, system, text, att, maxTokens)
+                "openai" -> openAiStyle("https://api.openai.com/v1", key, model, system, text, att, maxTokens, true)
+                else -> {
+                    val base = AppState.aiBaseUrl.trim()
+                    if (base.isEmpty()) throw IllegalStateException("Enter the server address in AI Service.")
+                    openAiStyle(base, key, model, system, text, att, maxTokens, false)
                 }
-                throw IllegalStateException("API $code: $msg")
             }
-            val arr = JSONObject(resp).getJSONArray("content")
-            val sb = StringBuilder()
-            for (i in 0 until arr.length()) {
-                val block = arr.getJSONObject(i)
-                if (block.optString("type") == "text") sb.append(block.getString("text"))
-            }
-            sb.toString().trim()
+            out.trim()
         }
 
     suspend fun solve(task: String, attachment: Attachment?): String {
-        val content = JSONArray()
-        if (attachment != null) {
-            val type = if (attachment.mime == "application/pdf") "document" else "image"
-            val source = JSONObject()
-                .put("type", "base64")
-                .put("media_type", attachment.mime)
-                .put("data", Base64.encodeToString(attachment.bytes, Base64.NO_WRAP))
-            content.put(JSONObject().put("type", type).put("source", source))
-        }
         val text = if (task.isBlank()) "Solve the task in the attached file." else task
-        content.put(JSONObject().put("type", "text").put("text", text))
-        return call(SOLVE_SYSTEM, content, 4096)
+        return call(SOLVE_SYSTEM, text, attachment, 4096)
     }
+
+    /** Used by the Test button. Returns the reply text, or throws with the provider's error. */
+    suspend fun test(): String = call("You are a connection test. Reply with the single word OK.", "ping", null, 32)
 
     /** One line of praise for the certificate. Falls back to a fixed line if anything fails. */
     suspend fun citation(holder: String, course: String, score: Int): String {
         val fallback = "Awarded for dedication, steady practice and demonstrated command of $course."
-        if (AppState.apiKey.isBlank()) return fallback
+        if (!AppState.aiReady) return fallback
         return try {
             val prompt = "Write one elegant sentence (at most 28 words) congratulating $holder on completing " +
                 "the $course course with a final exam score of $score percent. No quotation marks, no emoji."
-            val content = JSONArray().put(JSONObject().put("type", "text").put("text", prompt))
-            val out = call("You write short, dignified certificate citations.", content, 120)
+            val out = call("You write short, dignified certificate citations.", prompt, null, 120)
             if (out.isBlank()) fallback else out.replace("\"", "")
         } catch (e: Exception) {
             fallback

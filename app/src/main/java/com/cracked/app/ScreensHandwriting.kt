@@ -149,9 +149,9 @@ fun HandwritingScreen(go: (Nav) -> Unit, back: () -> Unit) {
             OutFormat.values().forEach { f -> Chip(f.label, f == format) { format = f } }
         }
 
-        if (solveWithAi && AppState.apiKey.isBlank()) {
-            BText("AI mode needs your API key. Add it in SETTINGS.", 13.sp, FontWeight.Bold)
-            BrutalButton("OPEN SETTINGS", filled = false) { go(Nav.Settings) }
+        if (solveWithAi && !AppState.aiReady) {
+            BText("AI mode needs an AI service. Choose one and add your key.", 13.sp, FontWeight.Bold)
+            BrutalButton("OPEN AI SERVICE", filled = false) { go(Nav.AiService) }
         }
 
         BrutalButton(if (busy) "WORKING..." else "GENERATE", enabled = !busy) {
@@ -160,8 +160,8 @@ fun HandwritingScreen(go: (Nav) -> Unit, back: () -> Unit) {
                 try {
                     var text = task
                     if (solveWithAi) {
-                        if (AppState.apiKey.isBlank()) {
-                            status = "Add your API key in SETTINGS first."
+                        if (!AppState.aiReady) {
+                            status = "Set up an AI service first (Settings > AI Service)."
                             busy = false
                             return@launch
                         }

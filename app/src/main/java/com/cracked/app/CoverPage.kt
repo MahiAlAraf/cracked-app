@@ -92,10 +92,10 @@ object CoverRender {
         frame.strokeWidth = 0.8f
         canvas.drawRect(34f, 34f, W - 34f, H - 34f, frame)
 
-        val serif = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-        val serifBold = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-        val serifItalic = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-        val sans = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        val serif = Fonts.timesRegular
+        val serifBold = Fonts.timesBold
+        val serifItalic = Fonts.timesItalic
+        val sans = Fonts.heading
 
         var y = 70f
         if (logo != null) {

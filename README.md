@@ -23,7 +23,7 @@ Kotlin + Jetpack Compose. Min Android 10 (API 29).
 |---|---|
 | Compiler (Python, C, C++, Java, Rust, Go, Kotlin, Ruby, PHP) | A Judge0 server. Default is the public `https://ce.judge0.com` (rate limited, may change). You can point it at your own Judge0. |
 | Compiler (JavaScript, HTML) | Nothing. Runs in an in-app WebView. |
-| Handwriting: "Solve with AI" | Your Anthropic API key + model name. Called straight from the phone. |
+| Handwriting: "Solve with AI", certificate line | Settings > AI Service: pick Anthropic, OpenAI, Gemini or any OpenAI-compatible server, then model + API key. Called straight from the phone. |
 | Handwriting: "Write my text" | Nothing. Fully offline. |
 | Certificate citation line | Optional. Uses the same API key; falls back to a fixed sentence without it. |
 

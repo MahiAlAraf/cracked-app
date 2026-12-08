@@ -74,8 +74,11 @@ object AppState {
     var avatarVersion by mutableIntStateOf(0)
     var notifyOn by mutableStateOf(true)
     var notifyHour by mutableIntStateOf(18)
-    var apiKey by mutableStateOf("")
-    var model by mutableStateOf("claude-sonnet-5-5")
+    /** Which AI provider is active: anthropic, openai, gemini or custom. */
+    var aiProvider by mutableStateOf("anthropic")
+    var aiBaseUrl by mutableStateOf("")
+    val aiKeys = mutableStateMapOf<String, String>()
+    val aiModels = mutableStateMapOf<String, String>()
     var judgeUrl by mutableStateOf("https://ce.judge0.com")
     var streak by mutableIntStateOf(0)
     var lastDaily by mutableStateOf("")
@@ -98,8 +101,19 @@ object AppState {
         avatarPath = p.getString("avatarPath", "") ?: ""
         notifyOn = p.getBoolean("notifyOn", true)
         notifyHour = p.getInt("notifyHour", 18)
-        apiKey = p.getString("apiKey", "") ?: ""
-        model = p.getString("model", "claude-sonnet-5-5") ?: "claude-sonnet-5-5"
+        aiProvider = p.getString("aiProvider", "anthropic") ?: "anthropic"
+        aiBaseUrl = p.getString("aiBaseUrl", "") ?: ""
+        aiKeys.clear()
+        aiModels.clear()
+        val kj = JSONObject(p.getString("aiKeys", "{}") ?: "{}")
+        for (k in kj.keys()) aiKeys[k] = kj.getString(k)
+        val mj = JSONObject(p.getString("aiModels", "{}") ?: "{}")
+        for (k in mj.keys()) aiModels[k] = mj.getString(k)
+        // Older versions stored a single Anthropic key and model.
+        val oldKey = p.getString("apiKey", "") ?: ""
+        if (oldKey.isNotBlank() && aiKeys["anthropic"].isNullOrBlank()) aiKeys["anthropic"] = oldKey
+        val oldModel = p.getString("model", "") ?: ""
+        if (oldModel.isNotBlank() && aiModels["anthropic"].isNullOrBlank()) aiModels["anthropic"] = oldModel
         judgeUrl = p.getString("judgeUrl", "https://ce.judge0.com") ?: "https://ce.judge0.com"
         streak = p.getInt("streak", 0)
         lastDaily = p.getString("lastDaily", "") ?: ""
@@ -128,6 +142,10 @@ object AppState {
         loaded = true
     }
 
+    /** True when the chosen provider has a key (and, for custom, a server address). */
+    val aiReady: Boolean
+        get() = !aiKeys[aiProvider].isNullOrBlank() && (aiProvider != "custom" || aiBaseUrl.isNotBlank())
+
     private fun readStrings(json: String?, into: MutableList<String>) {
         into.clear()
         val arr = JSONArray(json ?: "[]")
@@ -142,8 +160,14 @@ object AppState {
         e.putString("avatarPath", avatarPath)
         e.putBoolean("notifyOn", notifyOn)
         e.putInt("notifyHour", notifyHour)
-        e.putString("apiKey", apiKey)
-        e.putString("model", model)
+        e.putString("aiProvider", aiProvider)
+        e.putString("aiBaseUrl", aiBaseUrl)
+        val kj = JSONObject()
+        for ((k, v) in aiKeys) kj.put(k, v)
+        e.putString("aiKeys", kj.toString())
+        val mj = JSONObject()
+        for ((k, v) in aiModels) mj.put(k, v)
+        e.putString("aiModels", mj.toString())
         e.putString("judgeUrl", judgeUrl)
         e.apply()
     }

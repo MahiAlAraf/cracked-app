@@ -62,18 +62,19 @@ object CertRender {
         frame.color = GOLD
         canvas.drawRect(34f, 34f, W - 34f, H - 34f, frame)
 
-        val sans = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-        val serif = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
-        val serifItalic = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-        val serifBold = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        val caps = Fonts.heading
+        val serif = Fonts.timesRegular
+        val serifItalic = Fonts.timesItalic
+        val serifBold = Fonts.standardBold
+        val script = Fonts.script
 
-        canvas.drawText("CRACKED", cx, 90f, paint(11f, Color.BLACK, sans, 0.5f))
-        canvas.drawText("CERTIFICATE", cx, 160f, paint(46f, Color.BLACK, serif, 0.3f))
-        canvas.drawText("OF COMPLETION", cx, 190f, paint(12f, GOLD, sans, 0.6f))
+        canvas.drawText("CRACKED", cx, 90f, paint(11f, Color.BLACK, caps, 0.5f))
+        canvas.drawText("CERTIFICATE", cx, 160f, paint(42f, Color.BLACK, caps, 0.25f))
+        canvas.drawText("OF COMPLETION", cx, 190f, paint(12f, GOLD, caps, 0.5f))
 
-        canvas.drawText("THIS CERTIFIES THAT", cx, 240f, paint(10f, GREY, sans, 0.4f))
+        canvas.drawText("THIS CERTIFIES THAT", cx, 240f, paint(10f, GREY, caps, 0.35f))
 
-        val namePaint = paint(44f, Color.BLACK, serifItalic)
+        val namePaint = paint(54f, Color.BLACK, script)
         while (namePaint.measureText(c.holder) > 640f && namePaint.textSize > 18f) {
             namePaint.textSize = namePaint.textSize - 2f
         }
@@ -84,10 +85,10 @@ object CertRender {
         canvas.drawText(c.email, cx, 332f, paint(10f, GREY, serif, 0.05f))
 
         canvas.drawText("has successfully completed the course", cx, 368f, paint(13f, Color.BLACK, serif))
-        canvas.drawText(c.courseName.uppercase(), cx, 402f, paint(24f, Color.BLACK, serifBold, 0.15f))
+        canvas.drawText(c.courseName.uppercase(), cx, 402f, paint(23f, Color.BLACK, serifBold, 0.12f))
         canvas.drawText("with a final examination score of ${c.scorePercent}%", cx, 428f, paint(12f, Color.BLACK, serif))
 
-        val citePaint = paint(11f, GREY, serifItalic)
+        val citePaint = paint(12f, GREY, serifItalic)
         var y = 456f
         for (line in wrapLines(c.citation, citePaint, 560f).take(2)) {
             canvas.drawText(line, cx, y, citePaint)

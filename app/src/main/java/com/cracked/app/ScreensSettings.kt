@@ -60,13 +60,11 @@ private fun ThemeSwatch(t: ThemeDef, selected: Boolean, modifier: Modifier) {
 }
 
 @Composable
-fun SettingsScreen(back: (() -> Unit)?) {
+fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(AppState.name) }
     var email by remember { mutableStateOf(AppState.email) }
-    var apiKey by remember { mutableStateOf(AppState.apiKey) }
-    var model by remember { mutableStateOf(AppState.model) }
     var judge by remember { mutableStateOf(AppState.judgeUrl) }
     var hour by remember { mutableIntStateOf(AppState.notifyHour) }
     var msg by remember { mutableStateOf("") }
@@ -157,16 +155,18 @@ fun SettingsScreen(back: (() -> Unit)?) {
             }
         }
 
-        SectionLabel("ai (handwriting solver + certificate line)")
-        BrutalField(apiKey, { apiKey = it }, label = "anthropic api key", singleLine = true, password = true)
-        BrutalField(model, { model = it }, label = "model", singleLine = true)
-        BText("The key stays on this phone and is sent only to api.anthropic.com.", 12.sp, FontWeight.Normal)
+        SectionLabel("ai service")
+        val providerName = AiProviders.byId(AppState.aiProvider).label
+        BText(
+            if (AppState.aiReady) "ACTIVE: $providerName" else "NOT SET UP",
+            14.sp, FontWeight.Black
+        )
+        BText("Choose Anthropic, ChatGPT, Gemini or your own server, set the model and add the key.", 12.sp, FontWeight.Normal)
+        BrutalButton("OPEN AI SERVICE", filled = false) { openAi() }
 
         SectionLabel("compiler server")
         BrutalField(judge, { judge = it }, label = "judge0 url", singleLine = true)
-        BrutalButton("SAVE AI + COMPILER SETTINGS") {
-            AppState.apiKey = apiKey.trim()
-            AppState.model = model.trim().ifEmpty { "claude-sonnet-5-5" }
+        BrutalButton("SAVE COMPILER SETTINGS") {
             AppState.judgeUrl = judge.trim().ifEmpty { "https://ce.judge0.com" }
             AppState.saveSettings()
             msg = "Saved."

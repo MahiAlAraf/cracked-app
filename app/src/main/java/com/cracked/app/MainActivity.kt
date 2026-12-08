@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppState.init(applicationContext)
+        Fonts.init(applicationContext)
         Notify.ensureChannel(this)
         if (AppState.notifyOn) Notify.schedule(this)
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -87,6 +88,7 @@ sealed class Nav {
     data object CoverPage : Nav()
     data object Certificates : Nav()
     data object Settings : Nav()
+    data object AiService : Nav()
 }
 
 private data class View(val nav: Nav, val tab: Int)
@@ -136,7 +138,7 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                         Nav.Root -> when (v.tab) {
                             0 -> CodeHome(go)
                             1 -> StudentHome(go)
-                            else -> SettingsScreen(null)
+                            else -> SettingsScreen(null) { go(Nav.AiService) }
                         }
                         Nav.LearnMenu -> LearnMenuScreen(go, back)
                         is Nav.CourseHub -> CourseHubScreen(s.id, go, back)
@@ -150,7 +152,8 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                         Nav.Handwriting -> HandwritingScreen(go, back)
                         Nav.CoverPage -> CoverPageScreen(back)
                         Nav.Certificates -> CertificatesScreen(back)
-                        Nav.Settings -> SettingsScreen(back)
+                        Nav.Settings -> SettingsScreen(back) { go(Nav.AiService) }
+                        Nav.AiService -> AiServiceScreen(back)
                     }
                 }
             }
