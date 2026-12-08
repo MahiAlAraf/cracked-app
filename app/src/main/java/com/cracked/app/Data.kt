@@ -30,8 +30,10 @@ data class Course(
     val name: String,
     val tagline: String,
     val lessons: List<Lesson>,
-    val extra: List<Question>
+    val extra: List<Question>,
+    val exam: List<Question> = emptyList()
 ) {
+    /** Easy pool used by the daily quiz. The final exam uses [exam] only. */
     val allQuestions: List<Question> get() = lessons.flatMap { it.problems } + extra
 }
 
@@ -49,7 +51,7 @@ data class Certificate(
 data class Award(val points: Int, val levelUp: Boolean)
 
 val LEVEL_NAMES = listOf("BEGINNER", "NOVICE", "INTERMEDIATE", "PROFICIENT", "ADVANCED")
-val LEVEL_MIN = listOf(0, 20, 50, 85, 110)
+val LEVEL_MIN = listOf(0, 15, 40, 70, 95)
 
 fun levelIndex(points: Int): Int {
     var level = 0
@@ -67,7 +69,9 @@ object AppState {
 
     var name by mutableStateOf("")
     var email by mutableStateOf("")
-    var dark by mutableStateOf(true)
+    var themeId by mutableStateOf("noir")
+    var avatarPath by mutableStateOf("")
+    var avatarVersion by mutableIntStateOf(0)
     var notifyOn by mutableStateOf(true)
     var notifyHour by mutableIntStateOf(18)
     var apiKey by mutableStateOf("")
@@ -79,6 +83,9 @@ object AppState {
     val solved = mutableStateListOf<String>()
     val lessonsDone = mutableStateListOf<String>()
     val points = mutableStateMapOf<String, Int>()
+
+    /** One attempt per topic problem. key -> "1|answer" (correct) or "0|answer" (wrong). Locked once present. */
+    val attempts = mutableStateMapOf<String, String>()
     val certs = mutableStateListOf<Certificate>()
 
     fun init(context: Context) {
@@ -87,7 +94,8 @@ object AppState {
         prefs = p
         name = p.getString("name", "") ?: ""
         email = p.getString("email", "") ?: ""
-        dark = p.getBoolean("dark", true)
+        themeId = p.getString("theme", null) ?: (if (p.getBoolean("dark", true)) "noir" else "paper")
+        avatarPath = p.getString("avatarPath", "") ?: ""
         notifyOn = p.getBoolean("notifyOn", true)
         notifyHour = p.getInt("notifyHour", 18)
         apiKey = p.getString("apiKey", "") ?: ""
@@ -100,6 +108,11 @@ object AppState {
         points.clear()
         val pj = JSONObject(p.getString("points", "{}") ?: "{}")
         for (k in pj.keys()) points[k] = pj.getInt(k)
+        attempts.clear()
+        val aj = JSONObject(p.getString("attempts", "{}") ?: "{}")
+        for (k in aj.keys()) attempts[k] = aj.getString(k)
+        // Problems solved before attempts were tracked count as locked-correct.
+        for (k in solved) if (!attempts.containsKey(k)) attempts[k] = "1|"
         certs.clear()
         val ca = JSONArray(p.getString("certs", "[]") ?: "[]")
         for (i in 0 until ca.length()) {
@@ -125,7 +138,8 @@ object AppState {
         val e = prefs?.edit() ?: return
         e.putString("name", name)
         e.putString("email", email)
-        e.putBoolean("dark", dark)
+        e.putString("theme", themeId)
+        e.putString("avatarPath", avatarPath)
         e.putBoolean("notifyOn", notifyOn)
         e.putInt("notifyHour", notifyHour)
         e.putString("apiKey", apiKey)
@@ -141,6 +155,9 @@ object AppState {
         val pj = JSONObject()
         for ((k, v) in points) pj.put(k, v)
         e.putString("points", pj.toString())
+        val aj = JSONObject()
+        for ((k, v) in attempts) aj.put(k, v)
+        e.putString("attempts", aj.toString())
         e.putInt("streak", streak)
         e.putString("lastDaily", lastDaily)
         e.apply()
@@ -169,8 +186,14 @@ object AppState {
         saveSettings()
     }
 
-    fun applyDark(value: Boolean) {
-        dark = value
+    fun applyTheme(id: String) {
+        themeId = id
+        saveSettings()
+    }
+
+    fun setAvatar(path: String) {
+        avatarPath = path
+        avatarVersion += 1
         saveSettings()
     }
 
@@ -196,9 +219,26 @@ object AppState {
         return levelIndex(pointsOf(cid)) > before
     }
 
-    fun awardProblem(cid: String, li: Int, pi: Int): Award {
+    /** Returns the stored attempt ("1|answer" or "0|answer") or null if this problem was never answered. */
+    fun attemptOf(cid: String, li: Int, pi: Int): String? = attempts[key(cid, li, pi)]
+
+    fun attemptedCount(cid: String, li: Int): Int {
+        val lesson = Courses.byId(cid).lessons[li]
+        return lesson.problems.indices.count { attempts.containsKey(key(cid, li, it)) }
+    }
+
+    /**
+     * Records the one and only attempt for a topic problem. Correct answers earn the lesson's points.
+     * A second call for the same problem does nothing.
+     */
+    fun submitProblem(cid: String, li: Int, pi: Int, correct: Boolean, given: String): Award {
         val k = key(cid, li, pi)
-        if (solved.contains(k)) return Award(0, false)
+        if (attempts.containsKey(k)) return Award(0, false)
+        attempts[k] = (if (correct) "1|" else "0|") + given
+        if (!correct) {
+            saveProgress()
+            return Award(0, false)
+        }
         solved.add(k)
         val pts = Courses.byId(cid).lessons[li].points
         val up = addPoints(cid, pts)
@@ -242,6 +282,7 @@ object AppState {
     /** Deletes progress, points, streak and quiz history. Certificates are kept. */
     fun clearHistory() {
         solved.clear()
+        attempts.clear()
         lessonsDone.clear()
         points.clear()
         streak = 0

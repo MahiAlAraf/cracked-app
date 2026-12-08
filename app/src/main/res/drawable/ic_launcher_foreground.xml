@@ -5,26 +5,30 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
+    <!-- left half of the cracked tile -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,28 L52,28 L46,42 L56,52 L48,64 L54,80 L28,80 Z" />
+
+    <!-- right half, shifted along the crack -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M58,28 L80,28 L80,80 L60,80 L54,64 L62,52 L52,42 Z" />
+
+    <!-- prompt chevron on the left half -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M44,38 L28,54 L44,70"
-        android:strokeColor="#FFFFFF"
+        android:pathData="M33,46 L41,54 L33,62"
+        android:strokeColor="#000000"
         android:strokeLineCap="square"
         android:strokeLineJoin="miter"
-        android:strokeWidth="7" />
+        android:strokeWidth="4.5" />
 
+    <!-- cursor underscore on the right half -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M64,38 L80,54 L64,70"
-        android:strokeColor="#FFFFFF"
+        android:pathData="M65,66 L75,66"
+        android:strokeColor="#000000"
         android:strokeLineCap="square"
-        android:strokeLineJoin="miter"
-        android:strokeWidth="7" />
-
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M58,32 L50,76"
-        android:strokeColor="#9A9A9A"
-        android:strokeLineCap="square"
-        android:strokeWidth="7" />
+        android:strokeWidth="4.5" />
 </vector>

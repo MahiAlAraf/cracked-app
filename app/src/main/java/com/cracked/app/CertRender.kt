@@ -32,7 +32,7 @@ object CertRender {
             textAlign = Paint.Align.CENTER
         }
 
-    private fun wrapLines(text: String, p: Paint, maxW: Float): List<String> {
+    internal fun wrapLines(text: String, p: Paint, maxW: Float): List<String> {
         val out = mutableListOf<String>()
         var cur = ""
         for (word in text.split(" ")) {

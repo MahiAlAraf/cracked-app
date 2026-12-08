@@ -37,6 +37,24 @@ object Http {
     }
 }
 
+object HttpBytes {
+    /** Downloads a file (follows redirects). Returns null on any failure. */
+    fun get(url: String, timeoutMs: Int = 20000): ByteArray? {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        return try {
+            conn.instanceFollowRedirects = true
+            conn.connectTimeout = 15000
+            conn.readTimeout = timeoutMs
+            conn.setRequestProperty("User-Agent", "CrackedApp/1.0 (personal study app)")
+            if (conn.responseCode in 200..299) conn.inputStream.use { it.readBytes() } else null
+        } catch (e: Exception) {
+            null
+        } finally {
+            conn.disconnect()
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Code runner (Judge0 compatible server) + local WebView languages
 // ---------------------------------------------------------------------------

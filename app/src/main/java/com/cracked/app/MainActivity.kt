@@ -11,7 +11,17 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 
 class MainActivity : ComponentActivity() {
 
@@ -33,10 +43,11 @@ class MainActivity : ComponentActivity() {
         openDailyRequest = intent?.getBooleanExtra(Notify.EXTRA_DAILY, false) == true
 
         setContent {
-            val dark = AppState.dark
-            LaunchedEffect(dark) {
+            val themeId = AppState.themeId
+            val darkBackground = themeById(themeId).bg.luminance() < 0.5f
+            LaunchedEffect(themeId) {
                 val transparent = android.graphics.Color.TRANSPARENT
-                if (dark) {
+                if (darkBackground) {
                     this@MainActivity.enableEdgeToEdge(
                         statusBarStyle = SystemBarStyle.dark(transparent),
                         navigationBarStyle = SystemBarStyle.dark(transparent)
@@ -48,7 +59,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
-            CrackedTheme(dark) {
+            CrackedTheme(themeId) {
                 CrackedApp(openDailyRequest) { openDailyRequest = false }
             }
         }
@@ -61,7 +72,8 @@ class MainActivity : ComponentActivity() {
 }
 
 sealed class Nav {
-    data object Home : Nav()
+    /** The three dock tabs live here: CODE, STUDENT, SETTINGS. */
+    data object Root : Nav()
     data object LearnMenu : Nav()
     data class CourseHub(val id: String) : Nav()
     data class Lessons(val id: String) : Nav()
@@ -72,18 +84,25 @@ sealed class Nav {
     data object Daily : Nav()
     data object Compiler : Nav()
     data object Handwriting : Nav()
+    data object CoverPage : Nav()
     data object Certificates : Nav()
     data object Settings : Nav()
 }
 
+private data class View(val nav: Nav, val tab: Int)
+
 @Composable
 fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
-    val stack = remember { mutableStateListOf<Nav>(Nav.Home) }
+    val stack = remember { mutableStateListOf<Nav>(Nav.Root) }
+    var tab by remember { mutableIntStateOf(0) }
     val go: (Nav) -> Unit = { stack.add(it) }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     val hasProfile = AppState.hasProfile()
+    val p = LocalPalette.current
 
-    BackHandler(enabled = hasProfile && stack.size > 1) { back() }
+    BackHandler(enabled = hasProfile && (stack.size > 1 || tab != 0)) {
+        if (stack.size > 1) back() else tab = 0
+    }
 
     LaunchedEffect(openDaily, hasProfile) {
         if (openDaily && hasProfile) {
@@ -95,20 +114,49 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
     if (!hasProfile) {
         OnboardingScreen()
     } else {
-        when (val s = stack.last()) {
-            Nav.Home -> HomeScreen(go)
-            Nav.LearnMenu -> LearnMenuScreen(go, back)
-            is Nav.CourseHub -> CourseHubScreen(s.id, go, back)
-            is Nav.Lessons -> LessonsScreen(s.id, go, back)
-            is Nav.LessonView -> LessonViewScreen(s.id, s.li, go, back)
-            is Nav.Problems -> ProblemsScreen(s.id, go, back)
-            is Nav.Practice -> PracticeScreen(s.id, s.li, back)
-            is Nav.Exam -> ExamScreen(s.id, go, back)
-            Nav.Daily -> DailyScreen(back)
-            Nav.Compiler -> CompilerScreen(back)
-            Nav.Handwriting -> HandwritingScreen(go, back)
-            Nav.Certificates -> CertificatesScreen(back)
-            Nav.Settings -> SettingsScreen(back)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(p.bg)
+                .systemBarsPadding()
+                .imePadding()
+        ) {
+            Box(Modifier.weight(1f)) {
+                val current = stack.last()
+                val view = View(current, if (current == Nav.Root) tab else -1)
+                AnimatedContent(
+                    targetState = view,
+                    transitionSpec = {
+                        (fadeIn(tween(240)) + slideInVertically(tween(240)) { it / 14 }) togetherWith
+                            fadeOut(tween(120))
+                    },
+                    label = "screens"
+                ) { v ->
+                    when (val s = v.nav) {
+                        Nav.Root -> when (v.tab) {
+                            0 -> CodeHome(go)
+                            1 -> StudentHome(go)
+                            else -> SettingsScreen(null)
+                        }
+                        Nav.LearnMenu -> LearnMenuScreen(go, back)
+                        is Nav.CourseHub -> CourseHubScreen(s.id, go, back)
+                        is Nav.Lessons -> LessonsScreen(s.id, go, back)
+                        is Nav.LessonView -> LessonViewScreen(s.id, s.li, go, back)
+                        is Nav.Problems -> ProblemsScreen(s.id, go, back)
+                        is Nav.Practice -> PracticeScreen(s.id, s.li, back)
+                        is Nav.Exam -> ExamScreen(s.id, go, back)
+                        Nav.Daily -> DailyScreen(back)
+                        Nav.Compiler -> CompilerScreen(back)
+                        Nav.Handwriting -> HandwritingScreen(go, back)
+                        Nav.CoverPage -> CoverPageScreen(back)
+                        Nav.Certificates -> CertificatesScreen(back)
+                        Nav.Settings -> SettingsScreen(back)
+                    }
+                }
+            }
+            if (stack.size == 1) {
+                Dock(tab) { tab = it }
+            }
         }
     }
 }

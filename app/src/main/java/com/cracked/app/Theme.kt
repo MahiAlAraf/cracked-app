@@ -1,5 +1,12 @@
 package com.cracked.app
 
+import android.graphics.BitmapFactory
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -10,8 +17,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -22,16 +33,36 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.File
 
 class Palette(val bg: Color, val fg: Color, val dim: Color)
 
-val DarkPalette = Palette(Color(0xFF000000), Color(0xFFFFFFFF), Color(0xFF9A9A9A))
-val LightPalette = Palette(Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFF5A5A5A))
-val LocalPalette = staticCompositionLocalOf { DarkPalette }
+class ThemeDef(val id: String, val label: String, val bg: Color, val fg: Color, val dim: Color)
+
+val THEMES: List<ThemeDef> = listOf(
+    ThemeDef("noir", "Noir", Color(0xFF000000), Color(0xFFFFFFFF), Color(0xFF9A9A9A)),
+    ThemeDef("paper", "Paper", Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFF5A5A5A)),
+    ThemeDef("terminal", "Terminal", Color(0xFF000000), Color(0xFF39FF14), Color(0xFF1E9A0A)),
+    ThemeDef("amber", "Amber", Color(0xFF0A0600), Color(0xFFFFB000), Color(0xFF9A6A00)),
+    ThemeDef("cyber", "Cyber", Color(0xFF070B1A), Color(0xFF00E5FF), Color(0xFF1B8FA3)),
+    ThemeDef("hazard", "Hazard", Color(0xFFFFE600), Color(0xFF000000), Color(0xFF5C5300)),
+    ThemeDef("blood", "Blood", Color(0xFF120000), Color(0xFFFF3030), Color(0xFF9A2323)),
+    ThemeDef("violet", "Violet", Color(0xFF0D001A), Color(0xFFD18CFF), Color(0xFF8A5CBF)),
+    ThemeDef("sepia", "Sepia", Color(0xFFF3E9D2), Color(0xFF2B1B0E), Color(0xFF7A6A52)),
+    ThemeDef("mint", "Mint", Color(0xFFE3FFF0), Color(0xFF003D2A), Color(0xFF4F8A74)),
+    ThemeDef("candy", "Candy", Color(0xFFFFD1EA), Color(0xFF1F0014), Color(0xFF8A3D66)),
+    ThemeDef("ocean", "Ocean", Color(0xFF001F3F), Color(0xFFFFFFFF), Color(0xFF7FA3C7))
+)
+
+fun themeById(id: String): ThemeDef = THEMES.firstOrNull { it.id == id } ?: THEMES[0]
+
+val LocalPalette = staticCompositionLocalOf { Palette(Color.Black, Color.White, Color.Gray) }
 
 @Composable
-fun CrackedTheme(dark: Boolean, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalPalette provides (if (dark) DarkPalette else LightPalette)) {
+fun CrackedTheme(themeId: String, content: @Composable () -> Unit) {
+    val t = themeById(themeId)
+    val palette = remember(themeId) { Palette(t.bg, t.fg, t.dim) }
+    CompositionLocalProvider(LocalPalette provides palette) {
         content()
     }
 }
@@ -59,6 +90,7 @@ fun BText(
     )
 }
 
+/** Box with a hard offset shadow. Pressing it sinks the box onto its shadow with a small spring. */
 @Composable
 fun BrutalBox(
     modifier: Modifier = Modifier,
@@ -72,27 +104,33 @@ fun BrutalBox(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val down = pressed && onClick != null
-    val shift = if (down) shadow else 0.dp
+    val shift by animateDpAsState(
+        if (down) shadow else 0.dp,
+        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "shift"
+    )
+    val scale by animateFloatAsState(if (down) 0.985f else 1f, label = "scale")
+    val face by animateColorAsState(if (filled) p.fg else p.bg, tween(180), label = "face")
+    val shadowColor by animateColorAsState(if (filled) p.dim else p.fg, tween(180), label = "shadow")
 
     Box(modifier = modifier.padding(end = shadow, bottom = shadow)) {
-        if (!down) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .offset(shadow, shadow)
-                    .background(if (filled) p.dim else p.fg)
-            )
-        }
-        var face = Modifier
+        Box(
+            Modifier
+                .matchParentSize()
+                .offset(shadow, shadow)
+                .background(shadowColor)
+        )
+        var layer = Modifier
             .offset(shift, shift)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .fillMaxWidth()
-            .background(if (filled) p.fg else p.bg)
+            .background(face)
             .border(3.dp, p.fg)
         if (onClick != null) {
-            face = face.clickable(interactionSource = source, indication = null, onClick = onClick)
+            layer = layer.clickable(interactionSource = source, indication = null, onClick = onClick)
         }
         CompositionLocalProvider(LocalPalette provides inner) {
-            Column(face.padding(14.dp)) { content() }
+            Column(layer.padding(14.dp)) { content() }
         }
     }
 }
@@ -167,14 +205,20 @@ fun BrutalField(
 @Composable
 fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
+    val fill by animateColorAsState(if (selected) p.fg else p.bg, tween(160), label = "chipFill")
+    val text by animateColorAsState(if (selected) p.bg else p.fg, tween(160), label = "chipText")
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, label = "chipScale")
     Box(
         Modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .border(3.dp, p.fg)
-            .background(if (selected) p.fg else p.bg)
-            .clickable(onClick = onClick)
+            .background(fill)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        BText(label.uppercase(), 13.sp, FontWeight.Black, color = if (selected) p.bg else p.fg)
+        BText(label.uppercase(), 13.sp, FontWeight.Black, color = text)
     }
 }
 
@@ -196,11 +240,12 @@ fun CodeBlock(code: String) {
 @Composable
 fun BarMeter(fraction: Float) {
     val p = LocalPalette.current
+    val animated by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(400), label = "bar")
     Box(Modifier.fillMaxWidth().height(18.dp).border(3.dp, p.fg)) {
         Box(
             Modifier
                 .fillMaxHeight()
-                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .fillMaxWidth(animated)
                 .background(p.fg)
         )
     }
@@ -216,11 +261,46 @@ fun SectionLabel(text: String) {
     }
 }
 
+/** Profile picture (square, bordered). Falls back to the first letter of the name. */
+@Composable
+fun Avatar(size: Dp) {
+    val p = LocalPalette.current
+    val bitmap = remember(AppState.avatarVersion) {
+        val f = File(AppState.avatarPath)
+        if (AppState.avatarPath.isNotEmpty() && f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
+    }
+    Box(
+        Modifier
+            .size(size)
+            .border(3.dp, p.fg)
+            .background(p.fg)
+            .clipToBounds(),
+        contentAlignment = Alignment.Center
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "Profile picture",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            BText(
+                AppState.name.trim().take(1).uppercase().ifEmpty { "?" },
+                (size.value * 0.5f).sp,
+                FontWeight.Black,
+                color = p.bg
+            )
+        }
+    }
+}
+
 @Composable
 fun ScreenFrame(
     title: String,
     onBack: (() -> Unit)?,
     scroll: Boolean = true,
+    profile: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalPalette.current
@@ -235,22 +315,64 @@ fun ScreenFrame(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (onBack != null) {
-                Box(
-                    Modifier
-                        .border(3.dp, p.fg)
-                        .clickable(onClick = onBack)
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
-                ) { BText("<", 20.sp, FontWeight.Black) }
-                Spacer(Modifier.width(14.dp))
+            if (profile) {
+                Avatar(46.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    BText(AppState.name.uppercase(), 16.sp, FontWeight.Black)
+                    BText(title.uppercase(), 11.sp, FontWeight.Bold, color = p.dim)
+                }
+            } else {
+                if (onBack != null) {
+                    Box(
+                        Modifier
+                            .border(3.dp, p.fg)
+                            .clickable(onClick = onBack)
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) { BText("<", 20.sp, FontWeight.Black) }
+                    Spacer(Modifier.width(14.dp))
+                }
+                BText(title.uppercase(), 22.sp, FontWeight.Black, modifier = Modifier.weight(1f))
             }
-            BText(title.uppercase(), 22.sp, FontWeight.Black, modifier = Modifier.weight(1f))
         }
         Box(Modifier.fillMaxWidth().height(5.dp).background(p.fg))
         var body = Modifier.weight(1f).fillMaxWidth()
         if (scroll) body = body.verticalScroll(rememberScrollState())
         Column(body.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             content()
+        }
+    }
+}
+
+/** Bottom dock with three tabs. */
+@Composable
+fun Dock(selected: Int, onSelect: (Int) -> Unit) {
+    val p = LocalPalette.current
+    val labels = listOf("CODE", "STUDENT", "SETTINGS")
+    val glyphs = listOf("</>", "[A+]", "[=]")
+    Column(Modifier.fillMaxWidth().background(p.bg)) {
+        Box(Modifier.fillMaxWidth().height(4.dp).background(p.fg))
+        Row(Modifier.fillMaxWidth()) {
+            for (i in labels.indices) {
+                val on = selected == i
+                val fill by animateColorAsState(if (on) p.fg else p.bg, tween(200), label = "dockFill")
+                val ink by animateColorAsState(if (on) p.bg else p.fg, tween(200), label = "dockInk")
+                val source = remember { MutableInteractionSource() }
+                val pressed by source.collectIsPressedAsState()
+                val scale by animateFloatAsState(if (pressed) 0.9f else 1f, label = "dockScale")
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .background(fill)
+                        .clickable(interactionSource = source, indication = null) { onSelect(i) }
+                        .padding(vertical = 10.dp)
+                        .graphicsLayer { scaleX = scale; scaleY = scale },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    BText(glyphs[i], 18.sp, FontWeight.Black, color = ink)
+                    BText(labels[i], 11.sp, FontWeight.Black, color = ink)
+                }
+            }
         }
     }
 }

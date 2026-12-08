@@ -54,25 +54,30 @@ private fun MenuTile(number: String, title: String, subtitle: String, filled: Bo
 }
 
 @Composable
-fun HomeScreen(go: (Nav) -> Unit) {
-    ScreenFrame("CRACKED", null) {
-        BText("HELLO, ${AppState.name.uppercase()}.", 22.sp, FontWeight.Black)
+fun CodeHome(go: (Nav) -> Unit) {
+    ScreenFrame("CODE", null, profile = true) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatBox("POINTS", "${AppState.totalPoints()}", Modifier.weight(1f))
             StatBox("STREAK", "${AppState.streak}D", Modifier.weight(1f))
             StatBox("CERTS", "${AppState.certs.size}", Modifier.weight(1f))
         }
         MenuTile("01", "LEARN", "Python  Java  JavaScript  HTML  Rust") { go(Nav.LearnMenu) }
-        MenuTile("02", "COMPILER", "Run code. See the output.") { go(Nav.Compiler) }
-        MenuTile("03", "HANDWRITING", "Assignments in human handwriting") { go(Nav.Handwriting) }
+        MenuTile("02", "COMPILER", "Terminal for 11 languages") { go(Nav.Compiler) }
         val done = AppState.dailyDoneToday()
         MenuTile(
-            "04", "DAILY QUIZ",
+            "03", "DAILY QUIZ",
             if (done) "[X] DONE TODAY" else "[ ] NOT DONE. +5 PTS PER ANSWER",
             filled = !done
         ) { go(Nav.Daily) }
-        MenuTile("05", "CERTIFICATES", "${AppState.certs.size} earned") { go(Nav.Certificates) }
-        MenuTile("06", "SETTINGS", "Profile, theme, alerts, history") { go(Nav.Settings) }
+        MenuTile("04", "CERTIFICATES", "${AppState.certs.size} earned") { go(Nav.Certificates) }
+    }
+}
+
+@Composable
+fun StudentHome(go: (Nav) -> Unit) {
+    ScreenFrame("STUDENT", null, profile = true) {
+        MenuTile("01", "HANDWRITING", "Assignments in human handwriting") { go(Nav.Handwriting) }
+        MenuTile("02", "COVER PAGE", "Cover page with your institution logo") { go(Nav.CoverPage) }
     }
 }
 
@@ -165,7 +170,7 @@ fun ProblemsScreen(id: String, go: (Nav) -> Unit, back: () -> Unit) {
             val solved = AppState.solvedCount(id, i)
             MenuTile(
                 "0${i + 1}", lesson.title.uppercase(),
-                "$solved/${lesson.problems.size} SOLVED  |  ${lesson.points} PTS EACH"
+                "${AppState.attemptedCount(id, i)}/${lesson.problems.size} ANSWERED  |  $solved CORRECT  |  ${lesson.points} PTS EACH"
             ) { go(Nav.Practice(id, i)) }
         }
     }

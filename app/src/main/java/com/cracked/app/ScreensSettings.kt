@@ -1,6 +1,16 @@
 package com.cracked.app
 
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.util.Patterns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -9,10 +19,50 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.math.max
+import kotlin.math.min
+
+private const val RELEASES_URL = "https://github.com/MahiAlAraf/cracked-app/releases/latest"
+
+/** Crops the picked photo to a square, shrinks it, and stores it inside the app. */
+private fun saveAvatar(ctx: Context, bytes: ByteArray): String? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (max(bounds.outWidth, bounds.outHeight) / sample > 1200) sample *= 2
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    val src = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+    val side = min(src.width, src.height)
+    val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+    val small = Bitmap.createScaledBitmap(square, 400, 400, true)
+    val file = File(ctx.filesDir, "avatar.jpg")
+    file.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+    return file.absolutePath
+}
 
 @Composable
-fun SettingsScreen(back: () -> Unit) {
+private fun ThemeSwatch(t: ThemeDef, selected: Boolean, modifier: Modifier) {
+    val p = LocalPalette.current
+    Box(
+        modifier
+            .border(if (selected) 5.dp else 2.dp, p.fg)
+            .background(t.bg)
+            .clickable { AppState.applyTheme(t.id) }
+            .padding(vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        BText(t.label.uppercase(), 12.sp, FontWeight.Black, color = t.fg)
+    }
+}
+
+@Composable
+fun SettingsScreen(back: (() -> Unit)?) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(AppState.name) }
     var email by remember { mutableStateOf(AppState.email) }
     var apiKey by remember { mutableStateOf(AppState.apiKey) }
@@ -22,6 +72,23 @@ fun SettingsScreen(back: () -> Unit) {
     var msg by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
 
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                val path = withContext(Dispatchers.IO) {
+                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    if (bytes == null) null else saveAvatar(ctx, bytes)
+                }
+                if (path != null) {
+                    AppState.setAvatar(path)
+                    msg = "Profile picture updated."
+                } else {
+                    msg = "Could not read that picture."
+                }
+            }
+        }
+    }
+
     fun applyNotify(on: Boolean, h: Int) {
         AppState.notifyOn = on
         AppState.notifyHour = h
@@ -29,7 +96,26 @@ fun SettingsScreen(back: () -> Unit) {
         if (on) Notify.schedule(ctx) else Notify.cancel(ctx)
     }
 
-    ScreenFrame("SETTINGS", back) {
+    ScreenFrame("SETTINGS", back, profile = back == null) {
+        SectionLabel("profile picture")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Avatar(84.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                BrutalButton("UPLOAD PHOTO", filled = false) { photoPicker.launch("image/*") }
+                if (AppState.avatarPath.isNotEmpty()) {
+                    BrutalButton("REMOVE", filled = false) {
+                        try {
+                            File(AppState.avatarPath).delete()
+                        } catch (e: Exception) {
+                            // Nothing to delete.
+                        }
+                        AppState.setAvatar("")
+                        msg = "Profile picture removed."
+                    }
+                }
+            }
+        }
+
         SectionLabel("profile")
         BrutalField(name, { name = it }, label = "name", singleLine = true)
         BrutalField(email, { email = it }, label = "email", singleLine = true)
@@ -43,10 +129,11 @@ fun SettingsScreen(back: () -> Unit) {
             }
         }
 
-        SectionLabel("theme")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Dark", AppState.dark) { AppState.applyDark(true) }
-            Chip("Light", !AppState.dark) { AppState.applyDark(false) }
+        SectionLabel("colour theme")
+        THEMES.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { t -> ThemeSwatch(t, t.id == AppState.themeId, Modifier.weight(1f)) }
+            }
         }
 
         SectionLabel("daily quiz alert")
@@ -84,6 +171,22 @@ fun SettingsScreen(back: () -> Unit) {
             AppState.saveSettings()
             msg = "Saved."
         }
+
+        SectionLabel("app updates")
+        val version = try {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
+        } catch (e: Exception) {
+            "?"
+        }
+        BText("INSTALLED VERSION $version", 13.sp, FontWeight.Bold)
+        BrutalButton("CHECK FOR UPDATES", filled = false) {
+            try {
+                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)))
+            } catch (e: Exception) {
+                msg = "No browser found."
+            }
+        }
+        BText("Opens the releases page. Download the newest APK and install it over this one.", 12.sp, FontWeight.Normal)
 
         SectionLabel("history")
         BText("Deleting history erases progress, points, levels, streak and quiz records. Certificates are kept.", 12.sp, FontWeight.Normal)

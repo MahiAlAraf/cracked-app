@@ -23,7 +23,7 @@ fun QuestionView(
     q: Question,
     nextLabel: String,
     extra: String,
-    onChecked: (Boolean) -> Unit,
+    onChecked: (Boolean, String) -> Unit,
     onNext: () -> Unit
 ) {
     val options = remember(q) { q.options.shuffled() }
@@ -62,7 +62,7 @@ fun QuestionView(
             BrutalButton("CHECK", enabled = ready) {
                 correct = if (q.isChoice) selected == q.answer else normalize(typed) == normalize(q.answer)
                 checked = true
-                onChecked(correct)
+                onChecked(correct, if (q.isChoice) (selected ?: "") else typed)
             }
         } else {
             BrutalBox(filled = correct) {
@@ -92,7 +92,7 @@ fun QuizFlow(
             q = q,
             nextLabel = if (idx == items.lastIndex) "FINISH" else "NEXT",
             extra = "",
-            onChecked = { ok ->
+            onChecked = { ok, _ ->
                 if (ok) right++
                 onAnswered(cid, ok)
             },
@@ -100,54 +100,6 @@ fun QuizFlow(
                 if (idx == items.lastIndex) onFinished(right) else idx++
             }
         )
-    }
-}
-
-@Composable
-fun PracticeScreen(cid: String, li: Int, back: () -> Unit) {
-    val lesson = Courses.byId(cid).lessons[li]
-    var idx by remember { mutableIntStateOf(0) }
-    var gained by remember { mutableIntStateOf(0) }
-    var done by remember { mutableStateOf(false) }
-    var banner by remember { mutableStateOf("") }
-
-    ScreenFrame(lesson.title, back) {
-        if (!done) {
-            val q = lesson.problems[idx]
-            BText("PROBLEM ${idx + 1} OF ${lesson.problems.size}  |  ${lesson.points} PTS", 12.sp)
-            key(idx) {
-                QuestionView(
-                    q = q,
-                    nextLabel = if (idx == lesson.problems.lastIndex) "FINISH" else "NEXT PROBLEM",
-                    extra = banner,
-                    onChecked = { ok ->
-                        banner = if (ok) {
-                            val award = AppState.awardProblem(cid, li, idx)
-                            gained += award.points
-                            when {
-                                award.points == 0 -> "ALREADY SOLVED BEFORE. NO NEW POINTS."
-                                award.levelUp -> "+${award.points} PTS. LEVEL UP: ${LEVEL_NAMES[levelIndex(AppState.pointsOf(cid))]}!"
-                                else -> "+${award.points} PTS"
-                            }
-                        } else {
-                            ""
-                        }
-                    },
-                    onNext = {
-                        banner = ""
-                        if (idx == lesson.problems.lastIndex) done = true else idx++
-                    }
-                )
-            }
-        } else {
-            val pts = AppState.pointsOf(cid)
-            BrutalBox(filled = true) {
-                BText("TOPIC DONE", 22.sp, FontWeight.Black)
-                BText("+$gained PTS THIS SESSION", 14.sp)
-                BText("${LEVEL_NAMES[levelIndex(pts)]}  |  $pts PTS TOTAL", 14.sp)
-            }
-            BrutalButton("BACK") { back() }
-        }
     }
 }
 
@@ -204,7 +156,7 @@ fun ExamScreen(cid: String, go: (Nav) -> Unit, back: () -> Unit) {
     var phase by remember { mutableIntStateOf(0) }
     var percent by remember { mutableIntStateOf(0) }
     var issuing by remember { mutableStateOf(false) }
-    val items = remember { course.allQuestions.shuffled().take(10).map { cid to it } }
+    val items = remember { course.exam.shuffled().take(10).map { cid to it } }
 
     ScreenFrame("${course.name} EXAM", back) {
         if (!AppState.allLessonsDone(cid)) {
@@ -212,8 +164,8 @@ fun ExamScreen(cid: String, go: (Nav) -> Unit, back: () -> Unit) {
             BrutalButton("BACK") { back() }
         } else when (phase) {
             0 -> {
-                BText("${items.size} QUESTIONS. PASS MARK 70%.", 16.sp, FontWeight.Black)
-                BText("Pass and your certificate is issued with the name and email from your profile. You can retake the exam any time.", 13.sp, FontWeight.Normal)
+                BText("${items.size} HARD QUESTIONS. PASS MARK 70%.", 16.sp, FontWeight.Black)
+                BText("Questions are random and different from the topic problems. Pass and your certificate is issued with the name and email from your profile. You can retake the exam any time.", 13.sp, FontWeight.Normal)
                 BrutalButton("START EXAM") { phase = 1 }
             }
             1 -> QuizFlow(

@@ -9,9 +9,9 @@ import java.util.zip.ZipOutputStream
 /** Minimal .docx and .xlsx writers, so the app needs no extra libraries. */
 object Office {
 
-    private const val XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+    internal const val XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
 
-    private fun zip(entries: List<Pair<String, ByteArray>>): ByteArray {
+    internal fun zip(entries: List<Pair<String, ByteArray>>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { z ->
             for ((name, bytes) in entries) {
@@ -23,7 +23,7 @@ object Office {
         return out.toByteArray()
     }
 
-    private fun esc(s: String): String {
+    internal fun esc(s: String): String {
         val sb = StringBuilder()
         for (ch in s) {
             when {

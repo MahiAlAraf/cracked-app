@@ -1,9 +1,12 @@
-name: Build APK
+name: Build and Release APK
 
 on:
   workflow_dispatch:
   push:
     branches: [ main, master ]
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -17,13 +20,17 @@ jobs:
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.9
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build signed release APK
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
 
-      - uses: actions/upload-artifact@v4
+      - name: Name the APK
+        run: cp app/build/outputs/apk/release/app-release.apk Cracked-v${{ github.run_number }}.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
         with:
-          name: cracked-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: v${{ github.run_number }}
+          name: Cracked v${{ github.run_number }}
+          files: Cracked-v${{ github.run_number }}.apk
+          generate_release_notes: true

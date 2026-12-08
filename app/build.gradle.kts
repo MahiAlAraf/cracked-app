@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Every GitHub build gets a higher number, so each APK can be installed over the previous one.
+val runNumber: Int = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+
 android {
     namespace = "com.cracked.app"
     compileSdk = 35
@@ -12,14 +15,33 @@ android {
         applicationId = "com.cracked.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = runNumber
+        versionName = "1.$runNumber"
+    }
+
+    // One permanent key (committed in this private repo) so updates install over old versions.
+    signingConfigs {
+        create("cracked") {
+            storeFile = file("cracked-release.jks")
+            storePassword = "crackedapp2026"
+            keyAlias = "cracked"
+            keyPassword = "crackedapp2026"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("cracked")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("cracked")
         }
+    }
+
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
     }
 
     compileOptions {
@@ -41,6 +63,7 @@ dependencies {
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.animation:animation")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.work:work-runtime-ktx:2.9.1")

@@ -18,11 +18,11 @@ internal fun ty(prompt: String, answer: String, why: String, code: String = ""):
 
 object Courses {
     val all: List<Course> = listOf(
-        pythonCourse(),
-        javaCourse(),
-        javascriptCourse(),
-        htmlCourse(),
-        rustCourse()
+        pythonCourse().copy(exam = pythonExam()),
+        javaCourse().copy(exam = javaExam()),
+        javascriptCourse().copy(exam = javascriptExam()),
+        htmlCourse().copy(exam = htmlExam()),
+        rustCourse().copy(exam = rustExam())
     )
 
     fun byId(id: String): Course = all.first { it.id == id }
