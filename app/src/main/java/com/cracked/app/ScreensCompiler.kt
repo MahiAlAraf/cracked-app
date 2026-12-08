@@ -46,15 +46,40 @@ private fun wantsInput(text: String): Boolean =
         text.contains("InputMismatchException") ||
         text.contains("end of file", ignoreCase = true)
 
-/** Removes the error trace that appears only because the input has not been typed yet. */
+/**
+ * Removes the error trace that appears only because the input has not been typed yet.
+ * The server adds one newline before stderr; only that one is dropped so a prompt such as
+ * "Enter name: " keeps its trailing space.
+ */
 private fun withoutEofTrace(text: String): String {
     val markers = listOf("Traceback (most recent call last)", "Exception in thread", "thread 'main' panicked")
-    var cut = text.length
+    var cut = -1
     for (m in markers) {
         val at = text.indexOf(m)
-        if (at in 0 until cut) cut = at
+        if (at >= 0 && (cut < 0 || at < cut)) cut = at
     }
-    return text.substring(0, cut).trimEnd()
+    if (cut < 0) return text
+    var out = text.substring(0, cut)
+    if (out.endsWith("\n")) out = out.dropLast(1)
+    return out
+}
+
+/**
+ * Builds the text the terminal shows: the program's output with each line the user typed
+ * placed right after the prompt that asked for it, like a real terminal.
+ * outs[k] is what the program had printed when it stopped to ask for input number k+1.
+ */
+private fun transcript(outs: List<String>, sent: List<String>, last: String): String {
+    val sb = StringBuilder()
+    var prev = ""
+    for (k in sent.indices) {
+        val seg = outs.getOrNull(k) ?: break
+        sb.append(if (seg.startsWith(prev)) seg.substring(prev.length) else seg)
+        sb.append(sent[k]).append("\n")
+        prev = seg
+    }
+    sb.append(if (last.startsWith(prev)) last.substring(prev.length) else last)
+    return sb.toString()
 }
 
 /**
@@ -66,6 +91,7 @@ private fun TerminalWindow(
     command: String,
     result: RunResult?,
     running: Boolean,
+    outs: List<String>,
     sent: List<String>,
     input: String,
     onInput: (String) -> Unit,
@@ -73,11 +99,17 @@ private fun TerminalWindow(
 ) {
     val p = LocalPalette.current
     val waiting = result != null && wantsInput(result.output)
-    val shown = when {
+    val last = when {
         result == null -> ""
         waiting -> withoutEofTrace(result.output)
         else -> result.output
     }
+    val text = if (result == null) "" else transcript(outs, sent, last)
+    // The last line of the text is the prompt. The user types right after it.
+    val cut = text.lastIndexOf('\n')
+    val before = if (cut >= 0) text.substring(0, cut) else ""
+    val prompt = if (cut >= 0) text.substring(cut + 1) else text
+
     Column(
         Modifier
             .fillMaxWidth()
@@ -89,11 +121,33 @@ private fun TerminalWindow(
         Spacer(Modifier.height(6.dp))
         if (running) {
             BText("running...", 13.sp, FontWeight.Normal, color = TERM_DIM)
-        } else if (result != null) {
-            if (shown.isNotEmpty()) BText(shown, 13.sp, FontWeight.Normal, color = Color.White)
-            if (sent.isNotEmpty()) {
-                Spacer(Modifier.height(4.dp))
-                sent.forEach { BText("< $it", 13.sp, FontWeight.Normal, color = TERM_DIM) }
+        } else if (result == null) {
+            BText("Press RUN to start.", 13.sp, FontWeight.Normal, color = TERM_DIM)
+        } else {
+            if (before.isNotEmpty()) BText(before, 14.sp, FontWeight.Normal, color = Color.White)
+            if (waiting) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (prompt.isNotEmpty()) BText(prompt, 14.sp, FontWeight.Normal, color = Color.White)
+                    BasicTextField(
+                        value = input,
+                        onValueChange = onInput,
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color(0xFF7CFFB2), fontSize = 14.sp, fontFamily = FontFamily.Monospace),
+                        cursorBrush = SolidColor(Color.White),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { onSend() }),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier
+                            .border(2.dp, Color.White)
+                            .clickable { onSend() }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) { BText("ENTER", 12.sp, FontWeight.Black, color = Color.White) }
+                }
+            } else if (prompt.isNotEmpty()) {
+                BText(prompt, 14.sp, FontWeight.Normal, color = Color.White)
             }
             Spacer(Modifier.height(6.dp))
             val tail = if (waiting) {
@@ -103,36 +157,6 @@ private fun TerminalWindow(
                 "process exited: ${result.status}$t"
             }
             BText("-- $tail", 11.sp, FontWeight.Bold, color = TERM_DIM)
-        } else {
-            BText("Press RUN to start.", 13.sp, FontWeight.Normal, color = TERM_DIM)
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BText("> ", 15.sp, FontWeight.Black, color = Color.White)
-            BasicTextField(
-                value = input,
-                onValueChange = onInput,
-                singleLine = true,
-                enabled = !running,
-                textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontFamily = FontFamily.Monospace),
-                cursorBrush = SolidColor(Color.White),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
-                modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
-                    Box {
-                        if (input.isEmpty()) BText("type input here", 14.sp, FontWeight.Normal, color = TERM_DIM)
-                        inner()
-                    }
-                }
-            )
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier
-                    .border(2.dp, Color.White)
-                    .clickable(enabled = !running) { onSend() }
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) { BText("SEND", 12.sp, FontWeight.Black, color = Color.White) }
         }
     }
 }
@@ -146,6 +170,7 @@ fun CompilerScreen(back: () -> Unit) {
     var langId by remember { mutableStateOf("python") }
     val codes = remember { mutableStateMapOf<String, String>() }
     val sent = remember { mutableStateListOf<String>() }
+    val outs = remember { mutableStateListOf<String>() }
     var input by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<RunResult?>(null) }
@@ -166,6 +191,11 @@ fun CompilerScreen(back: () -> Unit) {
             } catch (e: Exception) {
                 RunResult("ERROR", "Could not reach the compiler server.\n${e.message}", "")
             }
+            val r = result
+            if (r != null && wantsInput(r.output)) {
+                while (outs.size > sent.size) outs.removeAt(outs.size - 1)
+                outs.add(withoutEofTrace(r.output))
+            }
             running = false
         }
     }
@@ -180,6 +210,7 @@ fun CompilerScreen(back: () -> Unit) {
                     langId = l.id
                     result = null
                     sent.clear()
+                    outs.clear()
                     input = ""
                     webHtml = ""
                 }
@@ -195,6 +226,7 @@ fun CompilerScreen(back: () -> Unit) {
                 webRun += 1
             } else {
                 sent.clear()
+                outs.clear()
                 input = ""
                 result = null
                 execute()
@@ -237,11 +269,12 @@ fun CompilerScreen(back: () -> Unit) {
                 command = commandFor(lang.id),
                 result = result,
                 running = running,
+                outs = outs,
                 sent = sent,
                 input = input,
                 onInput = { input = it },
                 onSend = {
-                    if (!running && result != null) {
+                    if (!running && result != null && wantsInput(result?.output ?: "")) {
                         sent.add(input)
                         input = ""
                         execute()
@@ -249,7 +282,7 @@ fun CompilerScreen(back: () -> Unit) {
                 }
             )
             BText(
-                "When your program asks for input, type a line in the terminal and press SEND. " +
+                "When your program asks for input, type right after the prompt and press Enter. " +
                     "The program is re-run with everything you have typed so far.",
                 11.sp, FontWeight.Normal, color = p.dim
             )

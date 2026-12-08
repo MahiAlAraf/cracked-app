@@ -78,6 +78,7 @@ fun StudentHome(go: (Nav) -> Unit) {
     ScreenFrame("STUDENT", null, profile = true) {
         MenuTile("01", "HANDWRITING", "Assignments in human handwriting") { go(Nav.Handwriting) }
         MenuTile("02", "COVER PAGE", "Cover page with your institution logo") { go(Nav.CoverPage) }
+        MenuTile("03", "MY SYLLABUS", "Pick only your course topics. Easy lessons + certificate") { go(Nav.Syllabus) }
     }
 }
 
@@ -121,7 +122,7 @@ fun CourseHubScreen(id: String, go: (Nav) -> Unit, back: () -> Unit) {
             BText("[X] CERTIFICATE EARNED. SCORE ${cert.scorePercent}%.", 13.sp)
             BrutalButton("VIEW CERTIFICATE", filled = false) { go(Nav.Certificates) }
         } else if (unlocked) {
-            BText("10 QUESTIONS. SCORE 70% OR MORE TO GET YOUR CERTIFICATE.", 13.sp, FontWeight.Normal)
+            BText("${minOf(10, c.exam.size)} QUESTIONS. SCORE 70% OR MORE TO GET YOUR CERTIFICATE.", 13.sp, FontWeight.Normal)
             BrutalButton("TAKE THE EXAM") { go(Nav.Exam(id)) }
         } else {
             BText("LOCKED. COMPLETE ALL ${c.lessons.size} LESSONS FIRST.", 13.sp, FontWeight.Normal)
@@ -149,6 +150,12 @@ fun LessonViewScreen(id: String, li: Int, go: (Nav) -> Unit, back: () -> Unit) {
     val lesson = c.lessons[li]
     ScreenFrame(lesson.title, back) {
         BText("TOPIC ${li + 1} OF ${c.lessons.size}", 12.sp)
+        if (lesson.simple.isNotEmpty()) {
+            BrutalBox(filled = true) {
+                BText("IN PLAIN WORDS", 11.sp, FontWeight.Black)
+                BText(lesson.simple, 15.sp, FontWeight.Normal, lineHeight = 22.sp)
+            }
+        }
         BText(lesson.body, 15.sp, FontWeight.Normal, lineHeight = 22.sp)
         CodeBlock(lesson.code)
         BrutalButton("MARK COMPLETE") {

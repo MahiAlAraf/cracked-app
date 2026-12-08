@@ -94,6 +94,8 @@ object AppState {
     /** One attempt per topic problem. key -> "1|answer" (correct) or "0|answer" (wrong). Locked once present. */
     val attempts = mutableStateMapOf<String, String>()
     val certs = mutableStateListOf<Certificate>()
+    /** Ids of the custom syllabi the student created (see Courses.customId). */
+    val syllabi = mutableStateListOf<String>()
 
     fun init(context: Context) {
         if (loaded) return
@@ -123,6 +125,7 @@ object AppState {
         lastDaily = p.getString("lastDaily", "") ?: ""
         readStrings(p.getString("solved", "[]"), solved)
         readStrings(p.getString("lessonsDone", "[]"), lessonsDone)
+        readStrings(p.getString("syllabi", "[]"), syllabi)
         points.clear()
         val pj = JSONObject(p.getString("points", "{}") ?: "{}")
         for (k in pj.keys()) points[k] = pj.getInt(k)
@@ -204,6 +207,16 @@ object AppState {
         }
         e.putString("certs", arr.toString())
         e.apply()
+    }
+
+    fun addSyllabus(id: String) {
+        if (!syllabi.contains(id)) syllabi.add(id)
+        prefs?.edit()?.putString("syllabi", JSONArray(syllabi.toList()).toString())?.apply()
+    }
+
+    fun removeSyllabus(id: String) {
+        syllabi.remove(id)
+        prefs?.edit()?.putString("syllabi", JSONArray(syllabi.toList()).toString())?.apply()
     }
 
     fun hasProfile(): Boolean = name.isNotBlank() && email.isNotBlank()

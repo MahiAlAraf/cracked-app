@@ -89,6 +89,8 @@ sealed class Nav {
     data object Certificates : Nav()
     data object Settings : Nav()
     data object AiService : Nav()
+    data object Syllabus : Nav()
+    data object SyllabusNew : Nav()
 }
 
 private data class View(val nav: Nav, val tab: Int)
@@ -154,6 +156,8 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                         Nav.Certificates -> CertificatesScreen(back)
                         Nav.Settings -> SettingsScreen(back) { go(Nav.AiService) }
                         Nav.AiService -> AiServiceScreen(back)
+                        Nav.Syllabus -> SyllabusScreen(go, back)
+                        Nav.SyllabusNew -> SyllabusBuilderScreen(go, back)
                     }
                 }
             }
