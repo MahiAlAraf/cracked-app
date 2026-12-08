@@ -22,7 +22,11 @@ data class Lesson(
     val points: Int,
     val body: String,
     val code: String,
-    val problems: List<Question>
+    val problems: List<Question>,
+    /** Friendly explanation with an everyday analogy, shown first. */
+    val simple: String = "",
+    /** Four harder questions used by the exam of a custom syllabus. Not shown as topic problems. */
+    val quiz: List<Question> = emptyList()
 )
 
 data class Course(
@@ -51,7 +55,7 @@ data class Certificate(
 data class Award(val points: Int, val levelUp: Boolean)
 
 val LEVEL_NAMES = listOf("BEGINNER", "NOVICE", "INTERMEDIATE", "PROFICIENT", "ADVANCED")
-val LEVEL_MIN = listOf(0, 15, 40, 70, 95)
+val LEVEL_MIN = listOf(0, 30, 80, 160, 260)
 
 fun levelIndex(points: Int): Int {
     var level = 0
