@@ -188,10 +188,10 @@ fun CompilerScreen(back: () -> Unit) {
     var live by remember { mutableStateOf<LiveSession?>(null) }
     DisposableEffect(Unit) { onDispose { live?.stop() } }
 
-    fun startLive(): Boolean {
+    fun startLive(src: String): Boolean {
         val buf = StringBuilder()
         val s = Offline.run(
-            ctx, langId, code,
+            ctx, langId, src,
             onOut = { t ->
                 synchronized(buf) {
                     buf.append(t)
