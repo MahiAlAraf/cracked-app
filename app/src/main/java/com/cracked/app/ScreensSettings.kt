@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,15 +48,22 @@ internal fun saveAvatar(ctx: Context, bytes: ByteArray): String? {
 @Composable
 private fun ThemeSwatch(t: ThemeDef, selected: Boolean, modifier: Modifier) {
     val p = LocalPalette.current
-    Box(
+    val shape = RoundedCornerShape(10.dp)
+    Column(
         modifier
-            .border(if (selected) 5.dp else 2.dp, p.fg)
-            .background(t.bg)
+            .background(t.bg, shape)
+            .border(if (selected) 5.dp else 2.dp, p.fg, shape)
             .clickable { AppState.applyTheme(t.id) }
-            .padding(vertical = 14.dp),
-        contentAlignment = Alignment.Center
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        BText(t.label.uppercase(), 12.sp, FontWeight.Black, color = t.fg)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (col in listOf(t.accent, t.accent2, t.surface)) {
+                Box(Modifier.size(16.dp).background(col, RoundedCornerShape(4.dp)).border(1.5.dp, t.fg, RoundedCornerShape(4.dp)))
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        BText(t.label.uppercase(), 10.sp, FontWeight.Black, color = t.fg)
     }
 }
 

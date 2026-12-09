@@ -18,3 +18,9 @@ Sources: https://github.com/google/fonts (ofl/ and apache/ directories).
 | hindsiliguri_*.ttf | Hind Siliguri | SIL OFL 1.1 | App text, bold and headings |
 | tirobangla_*.ttf | Tiro Bangla | SIL OFL 1.1 | Certificates and cover pages (serif) |
 | atma_regular.ttf | Atma | SIL OFL 1.1 | Bangla words on the handwritten page |
+
+## Interface font
+
+| File | Font | Licence | Use |
+|---|---|---|---|
+| poppins_*.ttf | Poppins | SIL OFL 1.1 | App text and certificate small print |

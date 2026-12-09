@@ -113,11 +113,12 @@ private fun TerminalWindow(
     val before = if (cut >= 0) text.substring(0, cut) else ""
     val prompt = if (cut >= 0) text.substring(cut + 1) else text
 
+    CompositionLocalProvider(LocalMono provides true) {
     Column(
         Modifier
             .fillMaxWidth()
-            .border(3.dp, p.fg)
-            .background(Color.Black)
+            .background(Color.Black, BrutalShape)
+            .border(3.dp, p.fg, BrutalShape)
             .padding(12.dp)
     ) {
         BText("$ $command", 12.sp, FontWeight.Bold, color = TERM_DIM)
@@ -161,6 +162,7 @@ private fun TerminalWindow(
             }
             BText("-- $tail", 11.sp, FontWeight.Bold, color = TERM_DIM)
         }
+    }
     }
 }
 
@@ -221,7 +223,7 @@ fun CompilerScreen(back: () -> Unit) {
         }
         BrutalField(
             code, { codes[langId] = it },
-            label = "code | ${lang.label}", minHeight = 220.dp
+            label = "code | ${lang.label}", minHeight = 220.dp, mono = true
         )
         BrutalButton(if (running) "RUNNING..." else "RUN", enabled = !running) {
             if (lang.web) {

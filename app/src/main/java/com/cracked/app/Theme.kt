@@ -12,13 +12,18 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -40,33 +45,71 @@ import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class Palette(val bg: Color, val fg: Color, val dim: Color)
+class Palette(
+    /** Page background. */
+    val bg: Color,
+    /** Ink: text, borders and hard shadows. */
+    val fg: Color,
+    /** Secondary text. */
+    val dim: Color,
+    /** Card and field background. */
+    val surface: Color,
+    /** Main bright colour: filled buttons, selected chips, progress. */
+    val accent: Color,
+    /** Second bright colour: number tiles, stat boxes, labels. */
+    val accent2: Color,
+    /** Text colour that is readable on [accent]. */
+    val onAccent: Color,
+    /** Text colour that is readable on [accent2]. */
+    val onAccent2: Color
+)
 
-class ThemeDef(val id: String, val label: String, val bg: Color, val fg: Color, val dim: Color)
+class ThemeDef(
+    val id: String,
+    val label: String,
+    val bg: Color,
+    val fg: Color,
+    val dim: Color,
+    val surface: Color,
+    val accent: Color,
+    val accent2: Color,
+    val onAccent: Color,
+    val onAccent2: Color
+)
 
+private fun c(hex: Long) = Color(0xFF000000 or hex)
+
+/** Noir and Paper are the classic pair. The others borrow their colours from neo-brutalist UI kits. */
 val THEMES: List<ThemeDef> = listOf(
-    ThemeDef("noir", "Noir", Color(0xFF000000), Color(0xFFFFFFFF), Color(0xFF9A9A9A)),
-    ThemeDef("paper", "Paper", Color(0xFFFFFFFF), Color(0xFF000000), Color(0xFF5A5A5A)),
-    ThemeDef("terminal", "Terminal", Color(0xFF000000), Color(0xFF39FF14), Color(0xFF1E9A0A)),
-    ThemeDef("amber", "Amber", Color(0xFF0A0600), Color(0xFFFFB000), Color(0xFF9A6A00)),
-    ThemeDef("cyber", "Cyber", Color(0xFF070B1A), Color(0xFF00E5FF), Color(0xFF1B8FA3)),
-    ThemeDef("hazard", "Hazard", Color(0xFFFFE600), Color(0xFF000000), Color(0xFF5C5300)),
-    ThemeDef("blood", "Blood", Color(0xFF120000), Color(0xFFFF3030), Color(0xFF9A2323)),
-    ThemeDef("violet", "Violet", Color(0xFF0D001A), Color(0xFFD18CFF), Color(0xFF8A5CBF)),
-    ThemeDef("sepia", "Sepia", Color(0xFFF3E9D2), Color(0xFF2B1B0E), Color(0xFF7A6A52)),
-    ThemeDef("mint", "Mint", Color(0xFFE3FFF0), Color(0xFF003D2A), Color(0xFF4F8A74)),
-    ThemeDef("candy", "Candy", Color(0xFFFFD1EA), Color(0xFF1F0014), Color(0xFF8A3D66)),
-    ThemeDef("ocean", "Ocean", Color(0xFF001F3F), Color(0xFFFFFFFF), Color(0xFF7FA3C7))
+    ThemeDef("noir", "Noir", c(0x0A0A0A), c(0xFFFFFF), c(0x9A9A9A), c(0x141414), c(0xFFFFFF), c(0x3A3A3A), c(0x000000), c(0xFFFFFF)),
+    ThemeDef("paper", "Paper", c(0xFAFAF7), c(0x000000), c(0x5A5A5A), c(0xFFFFFF), c(0x000000), c(0xE6E6E0), c(0xFFFFFF), c(0x000000)),
+    ThemeDef("pop", "Pop", c(0xFFF8E1), c(0x000000), c(0x5E5A4A), c(0xFFFFFF), c(0xFE90E8), c(0x99E885), c(0x000000), c(0x000000)),
+    ThemeDef("sky", "Sky", c(0xC0F7FE), c(0x000000), c(0x3F6A70), c(0xFFFFFF), c(0xF7CB46), c(0xFE90E8), c(0x000000), c(0x000000)),
+    ThemeDef("mint", "Mint", c(0xE9FBE2), c(0x000000), c(0x4A6A44), c(0xFFFFFF), c(0x99E885), c(0xFFDC8B), c(0x000000), c(0x000000)),
+    ThemeDef("coral", "Coral", c(0xFBF9F4), c(0x111111), c(0x666666), c(0xFFFFFF), c(0xE57F7F), c(0x6FD3C6), c(0x111111), c(0x111111)),
+    ThemeDef("acid", "Acid", c(0xF4F1EA), c(0x0A0A0A), c(0x5E5C55), c(0xFFFFFF), c(0xE8FF00), c(0xDADAD0), c(0x0A0A0A), c(0x0A0A0A)),
+    ThemeDef("acidnight", "Acid Night", c(0x0A0A0A), c(0xF4F1EA), c(0x8E8C85), c(0x161616), c(0xE8FF00), c(0xFE90E8), c(0x0A0A0A), c(0x0A0A0A)),
+    ThemeDef("news", "Newsroom", c(0xF2F2F2), c(0x1A1A1A), c(0x666666), c(0xFFFFFF), c(0xF2542D), c(0xFFC93C), c(0x1A1A1A), c(0x1A1A1A)),
+    ThemeDef("lemon", "Lemon", c(0xFFFFFF), c(0x1A1A1A), c(0x666666), c(0xFFFFFF), c(0xFFD23F), c(0x29B6E3), c(0x1A1A1A), c(0x1A1A1A)),
+    ThemeDef("grape", "Grape", c(0xE9D5F7), c(0x1E0A2B), c(0x6B4A80), c(0xFFFFFF), c(0x5B1A7A), c(0xF4B6C9), c(0xFFFFFF), c(0x1E0A2B)),
+    ThemeDef("navy", "Navy Gold", c(0xEEF1F7), c(0x0F1B33), c(0x56627D), c(0xFFFFFF), c(0xF5B82E), c(0x8DB2E8), c(0x0F1B33), c(0x0F1B33))
 )
 
 fun themeById(id: String): ThemeDef = THEMES.firstOrNull { it.id == id } ?: THEMES[0]
 
-val LocalPalette = staticCompositionLocalOf { Palette(Color.Black, Color.White, Color.Gray) }
+val LocalPalette = staticCompositionLocalOf {
+    Palette(Color.Black, Color.White, Color.Gray, Color.Black, Color.White, Color.Gray, Color.Black, Color.White)
+}
+
+/** True inside code views and the terminal, where text is shown in a monospace font. */
+val LocalMono = compositionLocalOf { false }
+
+val BrutalShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun CrackedTheme(themeId: String, content: @Composable () -> Unit) {
     val t = themeById(themeId)
-    val palette = remember(themeId) { Palette(t.bg, t.fg, t.dim) }
+    val palette = remember(themeId) { Palette(t.bg, t.fg, t.dim, t.surface, t.accent, t.accent2, t.onAccent, t.onAccent2) }
     CompositionLocalProvider(LocalPalette provides palette) {
         content()
     }
@@ -95,6 +138,25 @@ fun bengaliFamily(ctx: Context): FontFamily? {
 /** Opens the profile page. Provided only on the three main tabs, so it never opens from inside a lesson or exam. */
 val LocalOpenProfile = compositionLocalOf<(() -> Unit)?> { null }
 
+private var poppinsCache: FontFamily? = null
+
+/** Bundled Poppins (SIL OFL): the bold geometric sans used across the app. */
+fun poppinsFamily(ctx: Context): FontFamily? {
+    poppinsCache?.let { return it }
+    return try {
+        val f = FontFamily(
+            Font("fonts/poppins_regular.ttf", ctx.assets, FontWeight.Normal),
+            Font("fonts/poppins_medium.ttf", ctx.assets, FontWeight.Medium),
+            Font("fonts/poppins_bold.ttf", ctx.assets, FontWeight.Bold),
+            Font("fonts/poppins_black.ttf", ctx.assets, FontWeight.Black)
+        )
+        poppinsCache = f
+        f
+    } catch (e: Exception) {
+        null
+    }
+}
+
 @Composable
 fun BText(
     text: String,
@@ -106,8 +168,13 @@ fun BText(
 ) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
+    val mono = LocalMono.current
     val shown = Tr.t(text)
-    val family = (if (Tr.hasBengali(shown)) bengaliFamily(ctx) else null) ?: FontFamily.Monospace
+    val family = when {
+        Tr.hasBengali(shown) -> bengaliFamily(ctx)
+        mono -> FontFamily.Monospace
+        else -> poppinsFamily(ctx)
+    } ?: if (mono) FontFamily.Monospace else FontFamily.SansSerif
     BasicText(
         text = shown,
         modifier = modifier,
@@ -121,17 +188,34 @@ fun BText(
     )
 }
 
-/** Box with a hard offset shadow. Pressing it sinks the box onto its shadow with a small spring. */
+/**
+ * Rounded card with a thick ink border and a hard offset shadow. Pressing it sinks it onto the shadow.
+ * [filled] uses the accent colour; [color] picks any other face colour (text then uses the matching "on" colour).
+ */
 @Composable
 fun BrutalBox(
     modifier: Modifier = Modifier,
     filled: Boolean = false,
-    shadow: Dp = 6.dp,
+    shadow: Dp = 5.dp,
     onClick: (() -> Unit)? = null,
+    color: Color? = null,
+    pad: Dp = 14.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalPalette.current
-    val inner = if (filled) Palette(p.fg, p.bg, p.dim) else p
+    val faceTarget = color ?: if (filled) p.accent else p.surface
+    val textOnFace = when {
+        color != null && color == p.accent2 -> p.onAccent2
+        color != null && color == p.accent -> p.onAccent
+        color != null -> p.fg
+        filled -> p.onAccent
+        else -> p.fg
+    }
+    val inner = if (faceTarget == p.surface) p else Palette(
+        bg = faceTarget, fg = textOnFace, dim = textOnFace.copy(alpha = 0.7f),
+        surface = p.surface, accent = p.accent, accent2 = p.accent2,
+        onAccent = p.onAccent, onAccent2 = p.onAccent2
+    )
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scope = rememberCoroutineScope()
@@ -144,22 +228,21 @@ fun BrutalBox(
         label = "shift"
     )
     val scale by animateFloatAsState(if (down) 0.985f else 1f, label = "scale")
-    val face by animateColorAsState(if (filled) p.fg else p.bg, tween(180), label = "face")
-    val shadowColor by animateColorAsState(if (filled) p.dim else p.fg, tween(180), label = "shadow")
+    val face by animateColorAsState(faceTarget, tween(180), label = "face")
 
     Box(modifier = modifier.padding(end = shadow, bottom = shadow)) {
         Box(
             Modifier
                 .matchParentSize()
                 .offset(shadow, shadow)
-                .background(shadowColor)
+                .background(p.fg, BrutalShape)
         )
         var layer = Modifier
             .offset(shift, shift)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .fillMaxWidth()
-            .background(face)
-            .border(3.dp, p.fg)
+            .background(face, BrutalShape)
+            .border(3.dp, p.fg, BrutalShape)
         if (onClick != null) {
             // Even a very quick tap plays the full press-and-release animation before the action runs.
             layer = layer.clickable(interactionSource = source, indication = null) {
@@ -175,7 +258,7 @@ fun BrutalBox(
             }
         }
         CompositionLocalProvider(LocalPalette provides inner) {
-            Column(layer.padding(14.dp)) { content() }
+            Column(layer.padding(pad)) { content() }
         }
     }
 }
@@ -214,30 +297,34 @@ fun BrutalField(
     singleLine: Boolean = false,
     minHeight: Dp = 0.dp,
     keyboard: KeyboardType = KeyboardType.Text,
-    password: Boolean = false
+    password: Boolean = false,
+    mono: Boolean = false
 ) {
     val p = LocalPalette.current
+    val ctx = LocalContext.current
     Column(modifier) {
         if (label != null) {
-            BText(label.uppercase(), 12.sp, FontWeight.Black)
-            Spacer(Modifier.height(4.dp))
+            BText(label.uppercase(), 11.sp, FontWeight.Black)
+            Spacer(Modifier.height(5.dp))
         }
+        val family = when {
+            Tr.hasBengali(value) -> bengaliFamily(ctx)
+            mono -> FontFamily.Monospace
+            else -> poppinsFamily(ctx)
+        } ?: FontFamily.Monospace
         BasicTextField(
             value = value,
             onValueChange = onChange,
             singleLine = singleLine,
-            textStyle = TextStyle(
-                color = p.fg,
-                fontSize = 15.sp,
-                fontFamily = (if (Tr.hasBengali(value)) bengaliFamily(LocalContext.current) else null) ?: FontFamily.Monospace
-            ),
+            textStyle = TextStyle(color = p.fg, fontSize = 15.sp, fontFamily = family),
             cursorBrush = SolidColor(p.fg),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = minHeight)
-                .border(3.dp, p.fg)
+                .background(p.surface, BrutalShape)
+                .border(3.dp, p.fg, BrutalShape)
                 .padding(12.dp),
             decorationBox = { inner ->
                 Box {
@@ -254,16 +341,17 @@ fun BrutalField(
 @Composable
 fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val fill by animateColorAsState(if (selected) p.fg else p.bg, tween(160), label = "chipFill")
-    val text by animateColorAsState(if (selected) p.bg else p.fg, tween(160), label = "chipText")
+    val shape = RoundedCornerShape(10.dp)
+    val fill by animateColorAsState(if (selected) p.accent else p.surface, tween(160), label = "chipFill")
+    val text by animateColorAsState(if (selected) p.onAccent else p.fg, tween(160), label = "chipText")
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.92f else 1f, label = "chipScale")
     Box(
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .border(3.dp, p.fg)
-            .background(fill)
+            .background(fill, shape)
+            .border(3.dp, p.fg, shape)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
@@ -277,43 +365,61 @@ fun CodeBlock(code: String) {
     Box(
         Modifier
             .fillMaxWidth()
-            .border(3.dp, p.fg)
-            .background(p.fg.copy(alpha = 0.10f))
+            .background(p.fg.copy(alpha = 0.07f), BrutalShape)
+            .border(3.dp, p.fg, BrutalShape)
             .horizontalScroll(rememberScrollState())
             .padding(12.dp)
     ) {
-        BText(code, 13.sp, FontWeight.Normal)
+        CompositionLocalProvider(LocalMono provides true) {
+            BText(code, 13.sp, FontWeight.Normal)
+        }
     }
 }
 
 @Composable
 fun BarMeter(fraction: Float) {
     val p = LocalPalette.current
+    val shape = RoundedCornerShape(10.dp)
     val animated by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(400), label = "bar")
-    Box(Modifier.fillMaxWidth().height(18.dp).border(3.dp, p.fg)) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(22.dp)
+            .background(p.surface, shape)
+            .border(3.dp, p.fg, shape)
+            .clip(shape)
+    ) {
         Box(
             Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(animated)
-                .background(p.fg)
+                .background(p.accent)
         )
     }
 }
 
+/** A small tag, like the "BUTTONS" and "BADGES" tags in neo-brutalist kits. */
 @Composable
 fun SectionLabel(text: String) {
     val p = LocalPalette.current
-    Column {
-        BText(text.uppercase(), 13.sp, FontWeight.Black)
-        Spacer(Modifier.height(4.dp))
-        Box(Modifier.fillMaxWidth().height(3.dp).background(p.fg))
+    val shape = RoundedCornerShape(8.dp)
+    Row {
+        Box(
+            Modifier
+                .background(p.accent2, shape)
+                .border(2.5.dp, p.fg, shape)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            BText(text.uppercase(), 12.sp, FontWeight.Black, color = p.onAccent2)
+        }
     }
 }
 
-/** Profile picture (square, bordered). Falls back to the first letter of the name. */
+/** Profile picture (rounded square, bordered). Falls back to the first letter of the name. */
 @Composable
 fun Avatar(size: Dp) {
     val p = LocalPalette.current
+    val shape = RoundedCornerShape(size * 0.24f)
     val bitmap = remember(AppState.avatarVersion) {
         val f = File(AppState.avatarPath)
         if (AppState.avatarPath.isNotEmpty() && f.exists()) BitmapFactory.decodeFile(f.absolutePath) else null
@@ -321,9 +427,9 @@ fun Avatar(size: Dp) {
     Box(
         Modifier
             .size(size)
-            .border(3.dp, p.fg)
-            .background(p.fg)
-            .clipToBounds(),
+            .background(p.accent, shape)
+            .border(3.dp, p.fg, shape)
+            .clip(shape),
         contentAlignment = Alignment.Center
     ) {
         if (bitmap != null) {
@@ -338,7 +444,7 @@ fun Avatar(size: Dp) {
                 AppState.name.trim().take(1).uppercase().ifEmpty { "?" },
                 (size.value * 0.5f).sp,
                 FontWeight.Black,
-                color = p.bg
+                color = p.onAccent
             )
         }
     }
@@ -357,6 +463,21 @@ fun ScreenFrame(
         Modifier
             .fillMaxSize()
             .background(p.bg)
+            .drawBehind {
+                // Faint dot grid, like the sketchbook backgrounds in neo-brutalist kits.
+                val step = 26.dp.toPx()
+                val dots = ArrayList<Offset>()
+                var y = step / 2
+                while (y < size.height) {
+                    var x = step / 2
+                    while (x < size.width) {
+                        dots.add(Offset(x, y))
+                        x += step
+                    }
+                    y += step
+                }
+                drawPoints(dots, PointMode.Points, p.fg.copy(alpha = 0.16f), 3f, StrokeCap.Round)
+            }
             .systemBarsPadding()
             .imePadding()
     ) {
@@ -372,61 +493,66 @@ fun ScreenFrame(
                         .clickable(enabled = openProfile != null) { openProfile?.invoke() },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                Avatar(46.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    BText(AppState.name.uppercase(), 16.sp, FontWeight.Black)
-                    BText(title.uppercase(), 11.sp, FontWeight.Bold, color = p.dim)
-                }
+                    Avatar(50.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        BText(AppState.name, 18.sp, FontWeight.Black)
+                        BText(title.uppercase(), 11.sp, FontWeight.Bold, color = p.dim)
+                    }
                 }
             } else {
                 if (onBack != null) {
-                    Box(
-                        Modifier
-                            .border(3.dp, p.fg)
-                            .clickable(onClick = onBack)
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
-                    ) { BText("<", 20.sp, FontWeight.Black) }
-                    Spacer(Modifier.width(14.dp))
+                    BrutalBox(Modifier.width(58.dp), shadow = 4.dp, pad = 8.dp, onClick = onBack) {
+                        BText("<", 20.sp, FontWeight.Black, modifier = Modifier.align(Alignment.CenterHorizontally))
+                    }
+                    Spacer(Modifier.width(10.dp))
                 }
-                BText(title.uppercase(), 22.sp, FontWeight.Black, modifier = Modifier.weight(1f))
+                BText(title.uppercase(), 24.sp, FontWeight.Black, modifier = Modifier.weight(1f))
             }
         }
-        Box(Modifier.fillMaxWidth().height(5.dp).background(p.fg))
+        Box(Modifier.fillMaxWidth().height(3.dp).background(p.fg))
         var body = Modifier.weight(1f).fillMaxWidth()
         if (scroll) body = body.verticalScroll(rememberScrollState())
-        Column(body.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(body.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             content()
         }
     }
 }
 
-/** Bottom dock with three tabs. */
+/** Bottom dock with three tabs. The open tab is a filled, bordered pill. */
 @Composable
 fun Dock(selected: Int, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
+    val shape = RoundedCornerShape(12.dp)
     val labels = listOf("CODE", "STUDENT", "SETTINGS")
     val glyphs = listOf("</>", "[A+]", "[=]")
-    Column(Modifier.fillMaxWidth().background(p.bg)) {
-        Box(Modifier.fillMaxWidth().height(4.dp).background(p.fg))
-        Row(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().background(p.surface)) {
+        Box(Modifier.fillMaxWidth().height(3.dp).background(p.fg))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             for (i in labels.indices) {
                 val on = selected == i
-                val fill by animateColorAsState(if (on) p.fg else p.bg, tween(200), label = "dockFill")
-                val ink by animateColorAsState(if (on) p.bg else p.fg, tween(200), label = "dockInk")
+                val fill by animateColorAsState(if (on) p.accent else Color.Transparent, tween(200), label = "dockFill")
+                val ink by animateColorAsState(if (on) p.onAccent else p.fg, tween(200), label = "dockInk")
+                val edge by animateColorAsState(if (on) p.fg else Color.Transparent, tween(200), label = "dockEdge")
                 val source = remember { MutableInteractionSource() }
                 val pressed by source.collectIsPressedAsState()
-                val scale by animateFloatAsState(if (pressed) 0.9f else 1f, label = "dockScale")
+                val scale by animateFloatAsState(if (pressed) 0.92f else 1f, label = "dockScale")
                 Column(
                     Modifier
                         .weight(1f)
-                        .background(fill)
+                        .graphicsLayer { scaleX = scale; scaleY = scale }
+                        .background(fill, shape)
+                        .border(3.dp, edge, shape)
                         .clickable(interactionSource = source, indication = null) { onSelect(i) }
-                        .padding(vertical = 10.dp)
-                        .graphicsLayer { scaleX = scale; scaleY = scale },
+                        .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    BText(glyphs[i], 18.sp, FontWeight.Black, color = ink)
+                    CompositionLocalProvider(LocalMono provides true) {
+                        BText(glyphs[i], 17.sp, FontWeight.Black, color = ink)
+                    }
                     BText(labels[i], 11.sp, FontWeight.Black, color = ink)
                 }
             }

@@ -58,6 +58,10 @@ object Fonts {
     val script: Typeface get() = load("greatvibes.ttf", "tirobangla_italic.ttf", timesItalic)
     val heading: Typeface get() = load("cinzel.ttf", "hindsiliguri_bold.ttf", timesRegular)
 
+    val poppinsRegular: Typeface get() = load("poppins_regular.ttf", "hindsiliguri_regular.ttf", Typeface.SANS_SERIF)
+    val poppinsMedium: Typeface get() = load("poppins_medium.ttf", "hindsiliguri_regular.ttf", Typeface.SANS_SERIF)
+    val poppinsBold: Typeface get() = load("poppins_bold.ttf", "hindsiliguri_bold.ttf", Typeface.DEFAULT_BOLD)
+
     /** Rounded handwriting-style face that has Bangla letters. Used for Bangla words on the handwritten page. */
     val bengaliHand: Typeface
         get() {

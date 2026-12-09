@@ -1,7 +1,10 @@
 package com.cracked.app
 
 import android.util.Patterns
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +35,7 @@ fun OnboardingScreen() {
 
 @Composable
 internal fun StatBox(label: String, value: String, modifier: Modifier) {
-    BrutalBox(modifier = modifier) {
+    BrutalBox(modifier = modifier, color = LocalPalette.current.accent2) {
         BText(label, 11.sp, FontWeight.Bold)
         BText(value, 24.sp, FontWeight.Black)
     }
@@ -40,14 +43,25 @@ internal fun StatBox(label: String, value: String, modifier: Modifier) {
 
 @Composable
 private fun MenuTile(number: String, title: String, subtitle: String, filled: Boolean = false, onClick: () -> Unit) {
-    val p = LocalPalette.current
+    val outer = LocalPalette.current
+    val tint = if ((number.toIntOrNull() ?: 0) % 2 == 1) outer.accent else outer.accent2
+    val onTint = if ((number.toIntOrNull() ?: 0) % 2 == 1) outer.onAccent else outer.onAccent2
     BrutalBox(filled = filled, onClick = onClick) {
+        val p = LocalPalette.current
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BText(number, 30.sp, FontWeight.Black)
-            Spacer(Modifier.width(16.dp))
+            Box(
+                Modifier
+                    .size(54.dp)
+                    .background(if (filled) outer.surface else tint, RoundedCornerShape(12.dp))
+                    .border(3.dp, outer.fg, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                BText(number, 22.sp, FontWeight.Black, color = if (filled) outer.fg else onTint)
+            }
+            Spacer(Modifier.width(14.dp))
             Column {
-                BText(title, 20.sp, FontWeight.Black)
-                BText(subtitle, 12.sp, FontWeight.Normal, color = if (filled) null else p.dim)
+                BText(title, 18.sp, FontWeight.Black)
+                BText(subtitle, 12.sp, FontWeight.Normal, color = p.dim)
             }
         }
     }

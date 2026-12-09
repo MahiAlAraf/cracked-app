@@ -411,7 +411,7 @@ object Ai {
         if (!AppState.aiReady) return fallback
         return try {
             val prompt = "Write one elegant sentence (at most 28 words) congratulating $holder on completing " +
-                "the $course course with a final exam score of $score percent. No quotation marks, no emoji."
+                "the $course course with a final exam score of $score percent. Write in English. No quotation marks, no emoji."
             val out = call("You write short, dignified certificate citations.", prompt, null, 120)
             if (out.isBlank()) fallback else out.replace("\"", "")
         } catch (e: Exception) {
