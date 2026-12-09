@@ -43,13 +43,13 @@ fun CoverPageScreen(back: () -> Unit) {
     val scope = rememberCoroutineScope()
     val p = LocalPalette.current
 
-    var institution by remember { mutableStateOf("") }
-    var faculty by remember { mutableStateOf("") }
+    var institution by remember { mutableStateOf(AppState.extras["institution"] ?: "") }
+    var faculty by remember { mutableStateOf(AppState.extras["department"] ?: "") }
     var subject by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf("") }
     var coverage by remember { mutableStateOf("Assignment") }
     var studentName by remember { mutableStateOf(AppState.name) }
-    var studentId by remember { mutableStateOf("") }
+    var studentId by remember { mutableStateOf(AppState.extras["studentId"] ?: "") }
     var submittedTo by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date())) }
     var format by remember { mutableStateOf("DOCS") }

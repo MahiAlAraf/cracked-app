@@ -164,8 +164,66 @@ object Runner {
         return String(Base64.decode(s, Base64.DEFAULT), Charsets.UTF_8)
     }
 
-    suspend fun execute(lang: RunLang, source: String, stdin: String): RunResult =
+    /** Printed (invisibly) by the helper below when a C/C++ program runs out of typed input. */
+    const val WAIT_MARK = "\u0001CRK_WAIT\u0001"
+
+    private val C_HELPER = """
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdarg.h>
+static int crk_wait(void) { fflush(stdout); fputs("\001CRK_WAIT\001", stdout); fflush(stdout); exit(0); return 0; }
+static int crk_scanf(const char *f, ...) { va_list a; va_start(a, f); int r = vscanf(f, a); va_end(a); if (r == EOF) crk_wait(); return r; }
+static int crk_getchar(void) { int c = getchar(); if (c == EOF) crk_wait(); return c; }
+static char *crk_fgets(char *s, int n, FILE *f) { char *r = fgets(s, n, f); if (r == NULL && f == stdin) crk_wait(); return r; }
+static int crk_system(const char *c) { if (c && (!strcmp(c, "clear") || !strcmp(c, "cls"))) return 0; return system(c); }
+#define scanf crk_scanf
+#define getchar crk_getchar
+#define fgets crk_fgets
+#define system crk_system
+#line 1
+""".trimStart()
+
+    private val CPP_HELPER = """
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cstdarg>
+#include <iostream>
+#include <exception>
+static int crk_wait() { fflush(stdout); std::cout << "\001CRK_WAIT\001" << std::flush; std::exit(0); return 0; }
+static int crk_scanf(const char *f, ...) { va_list a; va_start(a, f); int r = vscanf(f, a); va_end(a); if (r == EOF) crk_wait(); return r; }
+static int crk_getchar(void) { int c = getchar(); if (c == EOF) crk_wait(); return c; }
+static char *crk_fgets(char *s, int n, FILE *f) { char *r = fgets(s, n, f); if (r == NULL && f == stdin) crk_wait(); return r; }
+static int crk_system(const char *c) { if (c && (!strcmp(c, "clear") || !strcmp(c, "cls"))) return 0; return system(c); }
+static void crk_terminate() {
+    std::exception_ptr e = std::current_exception();
+    if (e) { try { std::rethrow_exception(e); } catch (const std::ios_base::failure &) { crk_wait(); } catch (...) {} }
+    std::abort();
+}
+static int crk_setup = (std::cin.exceptions(std::ios::eofbit), std::set_terminate(crk_terminate), 0);
+#define scanf crk_scanf
+#define getchar crk_getchar
+#define fgets crk_fgets
+#define system crk_system
+#line 1
+""".trimStart()
+
+    /**
+     * C and C++ programs do not crash when input runs out: scanf just returns EOF and the program
+     * carries on. A small helper is placed in front of the program (the editor never shows it) so the
+     * terminal knows exactly when the program is waiting for you to type. It also makes
+     * system("clear") do nothing, which otherwise prints a "TERM not set" error.
+     */
+    private fun prepare(lang: RunLang, source: String): String = when (lang.id) {
+        "c" -> C_HELPER + source
+        "cpp" -> CPP_HELPER + source
+        else -> source
+    }
+
+    suspend fun execute(lang: RunLang, rawSource: String, stdin: String): RunResult =
         withContext(Dispatchers.IO) {
+            val source = prepare(lang, rawSource)
             val base = AppState.judgeUrl.trim().trimEnd('/')
             val body = JSONObject()
                 .put("source_code", b64(source))
@@ -222,7 +280,8 @@ object Ai {
             "Solve every task or question you find. Write the way a student writes: plain text only, " +
             "no Markdown, no asterisks, no hash signs, no tables. Number the answers like the original (1., 2., ...). " +
             "Show the key working steps briefly. Keep lines fairly short. Write code plainly with space indentation. " +
-            "Do not add any introduction or closing remarks."
+            "Do not add any introduction or closing remarks. " +
+            "Answer in the same language as the task: if the task is in Bangla, write the answers in Bangla script."
 
     private fun errorText(resp: String): String {
         return try {

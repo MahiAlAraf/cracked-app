@@ -90,6 +90,7 @@ sealed class Nav {
     data object Settings : Nav()
     data object AiService : Nav()
     data object Syllabus : Nav()
+    data object Profile : Nav()
     data object SyllabusNew : Nav()
 }
 
@@ -136,6 +137,9 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                     },
                     label = "screens"
                 ) { v ->
+                    // Tapping the picture or name opens the profile, but only on the three main tabs.
+                    val openProfile: (() -> Unit)? = if (v.nav == Nav.Root) ({ go(Nav.Profile) }) else null
+                    CompositionLocalProvider(LocalOpenProfile provides openProfile) {
                     when (val s = v.nav) {
                         Nav.Root -> when (v.tab) {
                             0 -> CodeHome(go)
@@ -157,7 +161,9 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                         Nav.Settings -> SettingsScreen(back) { go(Nav.AiService) }
                         Nav.AiService -> AiServiceScreen(back)
                         Nav.Syllabus -> SyllabusScreen(go, back)
+                        Nav.Profile -> ProfileScreen(back)
                         Nav.SyllabusNew -> SyllabusBuilderScreen(go, back)
+                    }
                     }
                 }
             }

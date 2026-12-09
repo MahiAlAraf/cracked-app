@@ -1,5 +1,6 @@
 package com.cracked.app
 
+import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -22,8 +23,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,6 +37,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class Palette(val bg: Color, val fg: Color, val dim: Color)
 
@@ -67,6 +72,29 @@ fun CrackedTheme(themeId: String, content: @Composable () -> Unit) {
     }
 }
 
+private var bengaliFamilyCache: FontFamily? = null
+
+/**
+ * Bundled Bangla font, so Bangla text shows correctly even on phones that have no Bangla system font.
+ * Returns null if the font cannot be loaded, in which case the system font is used.
+ */
+fun bengaliFamily(ctx: Context): FontFamily? {
+    bengaliFamilyCache?.let { return it }
+    return try {
+        val f = FontFamily(
+            Font(ctx.assets, "fonts/hindsiliguri_regular.ttf", FontWeight.Normal),
+            Font(ctx.assets, "fonts/hindsiliguri_bold.ttf", FontWeight.Bold)
+        )
+        bengaliFamilyCache = f
+        f
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/** Opens the profile page. Provided only on the three main tabs, so it never opens from inside a lesson or exam. */
+val LocalOpenProfile = compositionLocalOf<(() -> Unit)?> { null }
+
 @Composable
 fun BText(
     text: String,
@@ -77,14 +105,17 @@ fun BText(
     lineHeight: TextUnit = TextUnit.Unspecified
 ) {
     val p = LocalPalette.current
+    val ctx = LocalContext.current
+    val shown = Tr.t(text)
+    val family = (if (Tr.hasBengali(shown)) bengaliFamily(ctx) else null) ?: FontFamily.Monospace
     BasicText(
-        text = text,
+        text = shown,
         modifier = modifier,
         style = TextStyle(
             color = color ?: p.fg,
             fontSize = size,
             fontWeight = weight,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = family,
             lineHeight = lineHeight
         )
     )
@@ -103,7 +134,10 @@ fun BrutalBox(
     val inner = if (filled) Palette(p.fg, p.bg, p.dim) else p
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val down = pressed && onClick != null
+    val scope = rememberCoroutineScope()
+    val latest by rememberUpdatedState(onClick)
+    var flash by remember { mutableStateOf(false) }
+    val down = (pressed || flash) && onClick != null
     val shift by animateDpAsState(
         if (down) shadow else 0.dp,
         spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
@@ -127,7 +161,18 @@ fun BrutalBox(
             .background(face)
             .border(3.dp, p.fg)
         if (onClick != null) {
-            layer = layer.clickable(interactionSource = source, indication = null, onClick = onClick)
+            // Even a very quick tap plays the full press-and-release animation before the action runs.
+            layer = layer.clickable(interactionSource = source, indication = null) {
+                if (!flash) {
+                    flash = true
+                    scope.launch {
+                        delay(130)
+                        flash = false
+                        delay(110)
+                        latest?.invoke()
+                    }
+                }
+            }
         }
         CompositionLocalProvider(LocalPalette provides inner) {
             Column(layer.padding(14.dp)) { content() }
@@ -181,7 +226,11 @@ fun BrutalField(
             value = value,
             onValueChange = onChange,
             singleLine = singleLine,
-            textStyle = TextStyle(color = p.fg, fontSize = 15.sp, fontFamily = FontFamily.Monospace),
+            textStyle = TextStyle(
+                color = p.fg,
+                fontSize = 15.sp,
+                fontFamily = (if (Tr.hasBengali(value)) bengaliFamily(LocalContext.current) else null) ?: FontFamily.Monospace
+            ),
             cursorBrush = SolidColor(p.fg),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
@@ -316,11 +365,19 @@ fun ScreenFrame(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (profile) {
+                val openProfile = LocalOpenProfile.current
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .clickable(enabled = openProfile != null) { openProfile?.invoke() },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                 Avatar(46.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     BText(AppState.name.uppercase(), 16.sp, FontWeight.Black)
                     BText(title.uppercase(), 11.sp, FontWeight.Bold, color = p.dim)
+                }
                 }
             } else {
                 if (onBack != null) {

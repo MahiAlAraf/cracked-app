@@ -103,12 +103,35 @@ object Handwriting {
         return pages
     }
 
+    private fun hasBengali(s: String): Boolean = s.any { it in '\u0980'..'\u09FF' }
+
+    /**
+     * Writes one line in "ink". Latin letters get a tiny random tilt each. Bangla words are drawn
+     * whole, because Bangla letters join into clusters and would break if drawn one by one.
+     */
     private fun drawInk(canvas: Canvas, text: String, x: Float, baseline: Float, paint: Paint, rnd: Random) {
         var cx = x
-        for (ch in text) {
-            val s = ch.toString()
-            val w = paint.measureText(s)
-            if (ch != ' ') {
+        val bnPaint = Paint(paint).apply { typeface = Fonts.bengaliHand }
+        for (m in Regex("\\S+|\\s+").findAll(text)) {
+            val tok = m.value
+            if (tok[0].isWhitespace()) {
+                cx += paint.measureText(" ") * tok.length
+                continue
+            }
+            if (hasBengali(tok)) {
+                val w = bnPaint.measureText(tok)
+                canvas.save()
+                val dy = (rnd.nextFloat() - 0.5f) * 2.0f
+                canvas.rotate((rnd.nextFloat() - 0.5f) * 2.5f, cx + w / 2, baseline)
+                bnPaint.alpha = 215 + rnd.nextInt(40)
+                canvas.drawText(tok, cx, baseline + dy, bnPaint)
+                canvas.restore()
+                cx += w
+                continue
+            }
+            for (ch in tok) {
+                val s = ch.toString()
+                val w = paint.measureText(s)
                 canvas.save()
                 val dy = (rnd.nextFloat() - 0.5f) * 2.4f
                 val rot = (rnd.nextFloat() - 0.5f) * 5f
@@ -116,8 +139,8 @@ object Handwriting {
                 paint.alpha = 215 + rnd.nextInt(40)
                 canvas.drawText(s, cx, baseline + dy, paint)
                 canvas.restore()
+                cx += w + (rnd.nextFloat() - 0.5f) * 0.8f
             }
-            cx += w + (rnd.nextFloat() - 0.5f) * 0.8f
         }
     }
 

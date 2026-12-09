@@ -74,6 +74,10 @@ object AppState {
     var name by mutableStateOf("")
     var email by mutableStateOf("")
     var themeId by mutableStateOf("noir")
+    /** Interface language: "en" or "bn". */
+    var lang by mutableStateOf("en")
+    /** Optional profile details: phone, institution, department, studentId, location, bio. */
+    val extras = mutableStateMapOf<String, String>()
     var avatarPath by mutableStateOf("")
     var avatarVersion by mutableIntStateOf(0)
     var notifyOn by mutableStateOf(true)
@@ -105,6 +109,10 @@ object AppState {
         email = p.getString("email", "") ?: ""
         themeId = p.getString("theme", null) ?: (if (p.getBoolean("dark", true)) "noir" else "paper")
         avatarPath = p.getString("avatarPath", "") ?: ""
+        lang = p.getString("lang", "en") ?: "en"
+        extras.clear()
+        val xj = JSONObject(p.getString("extras", "{}") ?: "{}")
+        for (k in xj.keys()) extras[k] = xj.getString(k)
         notifyOn = p.getBoolean("notifyOn", true)
         notifyHour = p.getInt("notifyHour", 18)
         aiProvider = p.getString("aiProvider", "anthropic") ?: "anthropic"
@@ -165,6 +173,10 @@ object AppState {
         e.putString("email", email)
         e.putString("theme", themeId)
         e.putString("avatarPath", avatarPath)
+        e.putString("lang", lang)
+        val xj = JSONObject()
+        for ((k, v) in extras) xj.put(k, v)
+        e.putString("extras", xj.toString())
         e.putBoolean("notifyOn", notifyOn)
         e.putInt("notifyHour", notifyHour)
         e.putString("aiProvider", aiProvider)

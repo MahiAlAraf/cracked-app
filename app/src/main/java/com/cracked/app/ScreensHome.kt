@@ -31,7 +31,7 @@ fun OnboardingScreen() {
 }
 
 @Composable
-private fun StatBox(label: String, value: String, modifier: Modifier) {
+internal fun StatBox(label: String, value: String, modifier: Modifier) {
     BrutalBox(modifier = modifier) {
         BText(label, 11.sp, FontWeight.Bold)
         BText(value, 24.sp, FontWeight.Black)

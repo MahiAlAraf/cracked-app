@@ -29,7 +29,7 @@ import kotlin.math.min
 private const val RELEASES_URL = "https://github.com/MahiAlAraf/cracked-app/releases/latest"
 
 /** Crops the picked photo to a square, shrinks it, and stores it inside the app. */
-private fun saveAvatar(ctx: Context, bytes: ByteArray): String? {
+internal fun saveAvatar(ctx: Context, bytes: ByteArray): String? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     var sample = 1
@@ -126,6 +126,19 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                 msg = "Enter a name and a valid email."
             }
         }
+
+        SectionLabel("language")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("English", AppState.lang == "en") {
+                AppState.lang = "en"
+                AppState.saveSettings()
+            }
+            Chip("\u09AC\u09BE\u0982\u09B2\u09BE", AppState.lang == "bn") {
+                AppState.lang = "bn"
+                AppState.saveSettings()
+            }
+        }
+        BText("Bangla changes the app's menus and buttons. Lessons and code stay in English. Bangla text you type works in names, certificates, cover pages and handwriting.", 12.sp, FontWeight.Normal)
 
         SectionLabel("colour theme")
         THEMES.chunked(3).forEach { row ->

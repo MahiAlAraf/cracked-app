@@ -41,7 +41,8 @@ private fun commandFor(langId: String): String = when (langId) {
 
 /** True when the program stopped because it tried to read input that was not typed yet. */
 private fun wantsInput(text: String): Boolean =
-    text.contains("EOFError") ||
+    text.contains(Runner.WAIT_MARK) ||
+        text.contains("EOFError") ||
         text.contains("NoSuchElementException") ||
         text.contains("InputMismatchException") ||
         text.contains("end of file", ignoreCase = true)
@@ -52,6 +53,8 @@ private fun wantsInput(text: String): Boolean =
  * "Enter name: " keeps its trailing space.
  */
 private fun withoutEofTrace(text: String): String {
+    val waitAt = text.indexOf(Runner.WAIT_MARK)
+    if (waitAt >= 0) return text.substring(0, waitAt)
     val markers = listOf("Traceback (most recent call last)", "Exception in thread", "thread 'main' panicked")
     var cut = -1
     for (m in markers) {

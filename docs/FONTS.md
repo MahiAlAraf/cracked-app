@@ -10,3 +10,11 @@ Used for certificates and cover pages (`app/src/main/assets/fonts`). All are fre
 | greatvibes.ttf | Great Vibes | SIL OFL 1.1 | Recipient name |
 
 Sources: https://github.com/google/fonts (ofl/ and apache/ directories).
+
+## Bangla fonts
+
+| File | Font | Licence | Use |
+|---|---|---|---|
+| hindsiliguri_*.ttf | Hind Siliguri | SIL OFL 1.1 | App text, bold and headings |
+| tirobangla_*.ttf | Tiro Bangla | SIL OFL 1.1 | Certificates and cover pages (serif) |
+| atma_regular.ttf | Atma | SIL OFL 1.1 | Bangla words on the handwritten page |

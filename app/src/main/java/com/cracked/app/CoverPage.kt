@@ -227,11 +227,11 @@ object CoverDocx {
         afterPt: Int = 6,
         letterSpacing: Int = 0
     ): String {
-        val rpr = StringBuilder("<w:rFonts w:ascii=\"Times New Roman\" w:hAnsi=\"Times New Roman\"/>")
+        val rpr = StringBuilder("<w:rFonts w:ascii=\"Times New Roman\" w:hAnsi=\"Times New Roman\" w:cs=\"Nirmala UI\" w:eastAsia=\"Nirmala UI\"/>")
         if (bold) rpr.append("<w:b/>")
         if (italic) rpr.append("<w:i/>")
         if (letterSpacing != 0) rpr.append("<w:spacing w:val=\"$letterSpacing\"/>")
-        rpr.append("<w:sz w:val=\"${sizePt * 2}\"/>")
+        rpr.append("<w:sz w:val=\"${sizePt * 2}\"/><w:szCs w:val=\"${sizePt * 2}\"/><w:lang w:val=\"en-US\" w:bidi=\"bn-BD\"/>")
         return "<w:p><w:pPr><w:jc w:val=\"$align\"/><w:spacing w:before=\"0\" w:after=\"${afterPt * 20}\"/></w:pPr>" +
             "<w:r><w:rPr>$rpr</w:rPr><w:t xml:space=\"preserve\">${Office.esc(text)}</w:t></w:r></w:p>"
     }
