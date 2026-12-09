@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
 
 // Every GitHub build gets a higher number, so each APK can be installed over the previous one.
@@ -17,6 +18,7 @@ android {
         targetSdk = 35
         versionCode = runNumber
         versionName = "1.$runNumber"
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     // One permanent key (committed in this private repo) so updates install over old versions.
@@ -55,6 +57,13 @@ android {
 
     buildFeatures {
         compose = true
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.12"
+        buildPython("python3")
     }
 }
 

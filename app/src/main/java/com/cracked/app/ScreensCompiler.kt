@@ -181,6 +181,33 @@ fun CompilerScreen(back: () -> Unit) {
     var result by remember { mutableStateOf<RunResult?>(null) }
     var webHtml by remember { mutableStateOf("") }
     var webRun by remember { mutableIntStateOf(0) }
+    var liveMode by remember { mutableStateOf(false) }
+    var liveText by remember { mutableStateOf("") }
+    var liveRunning by remember { mutableStateOf(false) }
+    var liveExit by remember { mutableIntStateOf(0) }
+    var live by remember { mutableStateOf<LiveSession?>(null) }
+    DisposableEffect(Unit) { onDispose { live?.stop() } }
+
+    fun startLive(): Boolean {
+        val buf = StringBuilder()
+        val s = Offline.run(
+            ctx, langId, code,
+            onOut = { t ->
+                synchronized(buf) {
+                    buf.append(t)
+                    if (buf.length > 30000) buf.delete(0, buf.length - 20000)
+                    liveText = buf.toString()
+                }
+            },
+            onDone = { c -> liveExit = c; liveRunning = false }
+        ) ?: return false
+        live = s
+        liveText = ""
+        liveExit = 0
+        liveRunning = true
+        liveMode = true
+        return true
+    }
 
     val lang = Runner.byId(langId)
     val code = codes[langId] ?: lang.template
@@ -212,6 +239,8 @@ fun CompilerScreen(back: () -> Unit) {
         ) {
             Runner.langs.forEach { l ->
                 Chip(l.label, l.id == langId) {
+                    live?.stop()
+                    liveMode = false
                     langId = l.id
                     result = null
                     sent.clear()
@@ -230,11 +259,13 @@ fun CompilerScreen(back: () -> Unit) {
                 webHtml = if (lang.id == "html") code else Runner.jsPage(code)
                 webRun += 1
             } else {
+                live?.stop()
                 sent.clear()
                 outs.clear()
                 input = ""
                 result = null
-                execute()
+                liveMode = false
+                if (!(Offline.supports(lang.id) && startLive())) execute()
             }
         }
         if (lang.web) {
@@ -269,6 +300,28 @@ fun CompilerScreen(back: () -> Unit) {
                     }
                 }
             }
+        } else if (liveMode) {
+            LiveTerminal(
+                command = commandFor(lang.id),
+                text = liveText,
+                running = liveRunning,
+                exitCode = liveExit,
+                input = input,
+                onInput = { input = it },
+                onSend = {
+                    if (liveRunning) {
+                        val line = input
+                        input = ""
+                        liveText = liveText + line + "\n"
+                        live?.send(line)
+                    }
+                },
+                onStop = { live?.stop() }
+            )
+            BText(
+                "Runs on your phone. No internet needed. Type input after the prompt and press Enter.",
+                11.sp, FontWeight.Normal, color = p.dim
+            )
         } else {
             TerminalWindow(
                 command = commandFor(lang.id),
