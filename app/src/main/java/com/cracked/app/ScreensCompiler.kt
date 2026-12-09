@@ -265,7 +265,7 @@ fun CompilerScreen(back: () -> Unit) {
                 input = ""
                 result = null
                 liveMode = false
-                if (!(Offline.supports(lang.id) && startLive())) execute()
+                if (!(Offline.supports(lang.id) && startLive(code))) execute()
             }
         }
         if (lang.web) {
