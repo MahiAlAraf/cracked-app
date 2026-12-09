@@ -82,8 +82,8 @@ fun bengaliFamily(ctx: Context): FontFamily? {
     bengaliFamilyCache?.let { return it }
     return try {
         val f = FontFamily(
-            Font(ctx.assets, "fonts/hindsiliguri_regular.ttf", FontWeight.Normal),
-            Font(ctx.assets, "fonts/hindsiliguri_bold.ttf", FontWeight.Bold)
+            Font("fonts/hindsiliguri_regular.ttf", ctx.assets, FontWeight.Normal),
+            Font("fonts/hindsiliguri_bold.ttf", ctx.assets, FontWeight.Bold)
         )
         bengaliFamilyCache = f
         f
