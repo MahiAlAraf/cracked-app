@@ -188,8 +188,11 @@ fun CompilerScreen(back: () -> Unit) {
     var live by remember { mutableStateOf<LiveSession?>(null) }
     DisposableEffect(Unit) { onDispose { live?.stop() } }
 
+    val liveBuf = remember { StringBuilder() }
+
     fun startLive(src: String): Boolean {
-        val buf = StringBuilder()
+        val buf = liveBuf
+        synchronized(buf) { buf.setLength(0) }
         val s = Offline.run(
             ctx, langId, src,
             onOut = { t ->
@@ -312,7 +315,10 @@ fun CompilerScreen(back: () -> Unit) {
                     if (liveRunning) {
                         val line = input
                         input = ""
-                        liveText = liveText + line + "\n"
+                        synchronized(liveBuf) {
+                            liveBuf.append(line).append("\n")
+                            liveText = liveBuf.toString()
+                        }
                         live?.send(line)
                     }
                 },

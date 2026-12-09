@@ -173,31 +173,31 @@ object CertRender {
         while (namePaint.measureText(c.holder) > 500f && namePaint.textSize > 20f) {
             namePaint.textSize = namePaint.textSize - 2f
         }
-        canvas.drawText(c.holder, left, 244f, namePaint)
+        canvas.drawText(c.holder, left, 238f, namePaint)
         val dots = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#FF9AA0AE")
             strokeWidth = 1.4f
             style = Paint.Style.STROKE
             pathEffect = DashPathEffect(floatArrayOf(2f, 4f), 0f)
         }
-        canvas.drawLine(left, 256f, left + 520f, 256f, dots)
-        canvas.drawText(c.email, left, 272f, paint(10f, GREY, Fonts.poppinsRegular))
+        canvas.drawLine(left, 262f, left + 520f, 262f, dots)
+        canvas.drawText(c.email, left, 280f, paint(10f, GREY, Fonts.poppinsRegular))
 
-        canvas.drawText("has successfully completed the course:", left, 304f, paint(13.5f, GREY, Fonts.poppinsRegular))
+        canvas.drawText("has successfully completed the course:", left, 314f, paint(13.5f, GREY, Fonts.poppinsRegular))
         val coursePaint = paint(23f, INK, Fonts.poppinsMedium, 0.02f)
-        val courseText = c.courseName.uppercase()
+        val courseText = c.courseName.replace("My Syllabus", "Custom Syllabus").uppercase()
         while (coursePaint.measureText(courseText) > 520f && coursePaint.textSize > 12f) {
             coursePaint.textSize = coursePaint.textSize - 1f
         }
-        canvas.drawText(courseText, left, 338f, coursePaint)
+        canvas.drawText(courseText, left, 348f, coursePaint)
         canvas.drawText(
             "Final examination score: ${c.scorePercent}%",
-            left, 362f, paint(12.5f, BLUE_INK, Fonts.poppinsMedium)
+            left, 372f, paint(12.5f, BLUE_INK, Fonts.poppinsMedium)
         )
 
         val citePaint = paint(11.5f, GREY, Fonts.poppinsRegular)
-        var y = 388f
-        for (line in wrapLines(c.citation, citePaint, 500f).take(3)) {
+        var y = 398f
+        for (line in wrapLines(c.citation.replace("My Syllabus", "Custom Syllabus"), citePaint, 500f).take(3)) {
             canvas.drawText(line, left, y, citePaint)
             y += 17f
         }

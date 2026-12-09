@@ -99,7 +99,7 @@ static void child_run(const char *source, const char *libdir)
     if (!s) { fprintf(stderr, "could not start the C compiler\n"); _exit(2); }
     tcc_set_error_func(s, NULL, tcc_error_to_stderr);
     tcc_set_lib_path(s, libdir);
-    tcc_set_options(s, "-nostdlib -nostdinc -w");
+    tcc_set_options(s, "-nostdinc -w");
     {
         char inc[1024];
         snprintf(inc, sizeof inc, "%s/include", libdir);

@@ -239,7 +239,7 @@ private fun CertCard(c: Certificate) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("PDF", "DOCS", "IMAGE").forEach { fmt ->
-                BrutalButton(fmt, Modifier.weight(1f), filled = false) {
+                BrutalButton(fmt, Modifier.weight(1f), filled = false, size = 12.sp) {
                     scope.launch {
                         val file = withContext(Dispatchers.Default) { CertRender.file(c, fmt) }
                         status = Files.saveAll(ctx, listOf(file))

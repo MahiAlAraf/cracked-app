@@ -270,6 +270,7 @@ fun BrutalButton(
     modifier: Modifier = Modifier,
     filled: Boolean = true,
     enabled: Boolean = true,
+    size: androidx.compose.ui.unit.TextUnit = 15.sp,
     onClick: () -> Unit
 ) {
     val p = LocalPalette.current
@@ -280,7 +281,7 @@ fun BrutalButton(
     ) {
         BText(
             label.uppercase(),
-            15.sp,
+            size,
             FontWeight.Black,
             color = if (enabled) null else p.dim,
             modifier = Modifier.align(Alignment.CenterHorizontally)
