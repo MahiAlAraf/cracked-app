@@ -1,0 +1,122 @@
+package com.cracked.app
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.os.VibrationEffect
+import android.os.Vibrator
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
+
+/**
+ * Click sound and vibration. They are two separate switches in Settings.
+ * The five click sounds are generated in code (no audio files), then played through a SoundPool.
+ */
+object Feedback {
+    val SOUNDS = listOf("Tick", "Pop", "Blip", "Bell", "Thud")
+
+    private const val RATE = 22050
+    private var ctx: Context? = null
+    private var pool: SoundPool? = null
+    private val ids = IntArray(SOUNDS.size)
+
+    fun init(context: Context) {
+        val app = context.applicationContext
+        ctx = app
+        try {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val sp = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(attrs).build()
+            for (k in SOUNDS.indices) {
+                val file = File(app.cacheDir, "click_$k.wav")
+                file.writeBytes(wav(wave(k)))
+                ids[k] = sp.load(file.absolutePath, 1)
+            }
+            pool = sp
+        } catch (e: Exception) {
+            pool = null
+        }
+    }
+
+    /** One short synthesized sound. Each has its own pitch and character. */
+    private fun wave(kind: Int): ShortArray {
+        val seconds = when (kind) {
+            0 -> 0.04
+            1 -> 0.08
+            2 -> 0.10
+            3 -> 0.30
+            else -> 0.12
+        }
+        val n = (seconds * RATE).toInt()
+        val out = ShortArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val t = i.toDouble() / RATE
+            val v = when (kind) {
+                // Tick: a very short high click.
+                0 -> sin(2 * PI * 1800 * t) * exp(-t * 90)
+                // Pop: pitch drops quickly, like a bubble.
+                1 -> {
+                    val f = 700 - 450 * (t / seconds)
+                    phase += 2 * PI * f / RATE
+                    sin(phase) * exp(-t * 40)
+                }
+                // Blip: two quick rising notes.
+                2 -> {
+                    val half = t < 0.05
+                    val local = if (half) t else t - 0.05
+                    sin(2 * PI * (if (half) 1200 else 1600) * t) * exp(-local * 45)
+                }
+                // Bell: a note with a bright overtone that rings out.
+                3 -> (sin(2 * PI * 1318 * t) + 0.5 * sin(2 * PI * 2637 * t)) / 1.5 * exp(-t * 14)
+                // Thud: low and soft.
+                else -> sin(2 * PI * 110 * t) * exp(-t * 30)
+            }
+            out[i] = (v * 0.6 * Short.MAX_VALUE).toInt().toShort()
+        }
+        return out
+    }
+
+    private fun wav(samples: ShortArray): ByteArray {
+        val dataLen = samples.size * 2
+        val out = ByteArrayOutputStream()
+        fun int(v: Int) {
+            out.write(v and 0xFF); out.write((v shr 8) and 0xFF); out.write((v shr 16) and 0xFF); out.write((v shr 24) and 0xFF)
+        }
+        fun short(v: Int) {
+            out.write(v and 0xFF); out.write((v shr 8) and 0xFF)
+        }
+        out.write("RIFF".toByteArray()); int(36 + dataLen)
+        out.write("WAVE".toByteArray())
+        out.write("fmt ".toByteArray()); int(16); short(1); short(1); int(RATE); int(RATE * 2); short(2); short(16)
+        out.write("data".toByteArray()); int(dataLen)
+        for (s in samples) short(s.toInt())
+        return out.toByteArray()
+    }
+
+    private fun buzz() {
+        try {
+            val v = ctx?.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+        } catch (e: Exception) {
+            // The phone has no vibration motor.
+        }
+    }
+
+    fun play(sound: Int) {
+        val sp = pool ?: return
+        val id = ids.getOrNull(sound) ?: return
+        sp.play(id, 1f, 1f, 1, 0, 1f)
+    }
+
+    /** Called on every tap in the app. Does nothing unless the matching switch is on. */
+    fun click() {
+        if (AppState.soundOn) play(AppState.soundId)
+        if (AppState.vibrateOn) buzz()
+    }
+}

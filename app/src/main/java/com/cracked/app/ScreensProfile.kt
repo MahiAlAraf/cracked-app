@@ -93,7 +93,7 @@ fun ProfileScreen(back: () -> Unit) {
 
         SectionLabel("optional details")
         BText("You can leave these empty. Institution, department and student id fill in your cover pages.", 12.sp, FontWeight.Normal)
-        BrutalField(institution, { institution = it }, label = "institution", singleLine = true)
+        InstitutionField(institution, { institution = it })
         BrutalField(department, { department = it }, label = "department", singleLine = true)
         BrutalField(studentId, { studentId = it }, label = "student id", singleLine = true)
         BrutalField(phone, { phone = it }, label = "phone", singleLine = true, keyboard = KeyboardType.Phone)

@@ -22,7 +22,8 @@ object Courses {
         javaCourse().copy(exam = javaExam()),
         javascriptCourse().copy(exam = javascriptExam()),
         htmlCourse().copy(exam = htmlExam()),
-        rustCourse().copy(exam = rustExam())
+        rustCourse().copy(exam = rustExam()),
+        kotlinCourse().copy(exam = kotlinExam())
     )
 
     private val customCache = HashMap<String, Course>()

@@ -92,10 +92,7 @@ fun CoverPageScreen(back: () -> Unit) {
         }
 
         SectionLabel("2  institution")
-        BrutalField(
-            institution, { institution = it },
-            label = "university / institution name", hint = "e.g. East West University", singleLine = true
-        )
+        InstitutionField(institution, { institution = it }, label = "university / institution name", hint = "e.g. East West University")
         BrutalField(
             faculty, { faculty = it },
             label = "faculty / department", hint = "e.g. Dept. of Computer Science and Engineering", singleLine = true

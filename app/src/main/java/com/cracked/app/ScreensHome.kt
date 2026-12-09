@@ -75,7 +75,7 @@ fun CodeHome(go: (Nav) -> Unit) {
             StatBox("STREAK", "${AppState.streak}D", Modifier.weight(1f))
             StatBox("CERTS", "${AppState.certs.size}", Modifier.weight(1f))
         }
-        MenuTile("01", "LEARN", "Python  Java  JavaScript  HTML  Rust") { go(Nav.LearnMenu) }
+        MenuTile("01", "LEARN", "Python  Java  JavaScript  HTML  Rust  Kotlin") { go(Nav.LearnMenu) }
         MenuTile("02", "COMPILER", "Terminal for 11 languages") { go(Nav.Compiler) }
         val done = AppState.dailyDoneToday()
         MenuTile(

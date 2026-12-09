@@ -76,6 +76,9 @@ object AppState {
     var themeId by mutableStateOf("noir")
     /** Interface language: "en" or "bn". */
     var lang by mutableStateOf("en")
+    var soundOn by mutableStateOf(false)
+    var soundId by mutableStateOf(0)
+    var vibrateOn by mutableStateOf(false)
     /** Optional profile details: phone, institution, department, studentId, location, bio. */
     val extras = mutableStateMapOf<String, String>()
     var avatarPath by mutableStateOf("")
@@ -110,6 +113,9 @@ object AppState {
         themeId = p.getString("theme", null) ?: (if (p.getBoolean("dark", true)) "noir" else "paper")
         avatarPath = p.getString("avatarPath", "") ?: ""
         lang = p.getString("lang", "en") ?: "en"
+        soundOn = p.getBoolean("soundOn", false)
+        soundId = p.getInt("soundId", 0)
+        vibrateOn = p.getBoolean("vibrateOn", false)
         extras.clear()
         val xj = JSONObject(p.getString("extras", "{}") ?: "{}")
         for (k in xj.keys()) extras[k] = xj.getString(k)
@@ -174,6 +180,9 @@ object AppState {
         e.putString("theme", themeId)
         e.putString("avatarPath", avatarPath)
         e.putString("lang", lang)
+        e.putBoolean("soundOn", soundOn)
+        e.putInt("soundId", soundId)
+        e.putBoolean("vibrateOn", vibrateOn)
         val xj = JSONObject()
         for ((k, v) in extras) xj.put(k, v)
         e.putString("extras", xj.toString())

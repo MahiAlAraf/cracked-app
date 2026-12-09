@@ -247,6 +247,7 @@ fun BrutalBox(
             // Even a very quick tap plays the full press-and-release animation before the action runs.
             layer = layer.clickable(interactionSource = source, indication = null) {
                 if (!flash) {
+                    Feedback.click()
                     flash = true
                     scope.launch {
                         delay(130)
@@ -352,7 +353,10 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .background(fill, shape)
             .border(3.dp, p.fg, shape)
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .clickable(interactionSource = source, indication = null) {
+                onClick()
+                Feedback.click()
+            }
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         BText(label.uppercase(), 13.sp, FontWeight.Black, color = text)
@@ -546,7 +550,10 @@ fun Dock(selected: Int, onSelect: (Int) -> Unit) {
                         .graphicsLayer { scaleX = scale; scaleY = scale }
                         .background(fill, shape)
                         .border(3.dp, edge, shape)
-                        .clickable(interactionSource = source, indication = null) { onSelect(i) }
+                        .clickable(interactionSource = source, indication = null) {
+                            onSelect(i)
+                            Feedback.click()
+                        }
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {

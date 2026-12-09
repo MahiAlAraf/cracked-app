@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppState.init(applicationContext)
         Fonts.init(applicationContext)
+        Feedback.init(applicationContext)
         Notify.ensureChannel(this)
         if (AppState.notifyOn) Notify.schedule(this)
         if (Build.VERSION.SDK_INT >= 33 &&

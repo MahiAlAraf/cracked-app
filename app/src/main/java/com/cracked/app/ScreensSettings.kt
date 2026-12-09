@@ -11,7 +11,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -147,6 +149,45 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
             }
         }
         BText("Bangla changes the app's menus and buttons. Lessons and code stay in English. Bangla text you type works in names, certificates, cover pages and handwriting.", 12.sp, FontWeight.Normal)
+
+        SectionLabel("click sound")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("On", AppState.soundOn) {
+                AppState.soundOn = true
+                AppState.saveSettings()
+            }
+            Chip("Off", !AppState.soundOn) {
+                AppState.soundOn = false
+                AppState.saveSettings()
+            }
+        }
+        if (AppState.soundOn) {
+            BText("Pick the sound you like. Tap one to hear it.", 12.sp, FontWeight.Normal)
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Feedback.SOUNDS.forEachIndexed { i, name ->
+                    Chip("${i + 1} $name", AppState.soundId == i) {
+                        AppState.soundId = i
+                        AppState.saveSettings()
+                    }
+                }
+            }
+        }
+
+        SectionLabel("vibration")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("On", AppState.vibrateOn) {
+                AppState.vibrateOn = true
+                AppState.saveSettings()
+            }
+            Chip("Off", !AppState.vibrateOn) {
+                AppState.vibrateOn = false
+                AppState.saveSettings()
+            }
+        }
+        BText("Sound and vibration are separate. Turn on either one or both, and every tap in the app will use them.", 12.sp, FontWeight.Normal)
 
         SectionLabel("colour theme")
         THEMES.chunked(3).forEach { row ->
