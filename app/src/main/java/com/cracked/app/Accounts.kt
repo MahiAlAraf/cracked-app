@@ -92,12 +92,20 @@ object Accounts {
         AppState.load(ctx, id)
         AppState.saveProfile(name, email)
         activeId.value = id
+        registry?.edit()?.putString("last", id)?.apply()
         return prof
     }
 
     fun signIn(ctx: Context, id: String) {
         AppState.load(ctx, id)
         activeId.value = id
+        registry?.edit()?.putString("last", id)?.apply()
+    }
+
+    /** The profile used last, so the daily reminder can still work when the app is closed. */
+    fun lastUsed(): String? {
+        val id = registry?.getString("last", null)
+        return if (id != null && find(id) != null) id else profiles.firstOrNull()?.id
     }
 
     fun signOut() {

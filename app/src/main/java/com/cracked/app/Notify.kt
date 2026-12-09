@@ -50,8 +50,15 @@ object Notify {
 
     @SuppressLint("MissingPermission")
     fun post(ctx: Context) {
-        AppState.init(ctx)
-        if (!AppState.notifyOn || AppState.dailyDoneToday()) return
+        Accounts.init(ctx)
+        val borrowed = AppState.profileId.isEmpty()
+        if (borrowed) {
+            val id = Accounts.lastUsed() ?: return
+            AppState.load(ctx, id)
+        }
+        val skip = !AppState.notifyOn || AppState.dailyDoneToday()
+        if (borrowed) AppState.unload()
+        if (skip) return
         val manager = NotificationManagerCompat.from(ctx)
         if (!manager.areNotificationsEnabled()) return
         ensureChannel(ctx)
