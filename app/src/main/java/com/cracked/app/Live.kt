@@ -75,10 +75,88 @@ object Offline {
     }
 }
 
+/** Bridge to the native C runner (TinyCC), see cpp/crun.c. */
+object CNative {
+    private var loaded = false
+    var error: String? = null
+
+    fun load(): Boolean {
+        if (loaded) return true
+        return try {
+            System.loadLibrary("crun")
+            loaded = true
+            true
+        } catch (t: Throwable) {
+            error = t.toString(); false
+        }
+    }
+
+    external fun start(source: String, libDir: String): LongArray?
+    external fun waitFor(pid: Int): Int
+    external fun kill9(pid: Int)
+}
+
+/** Copies the small C header files bundled in the app to a folder the compiler can read. */
+private fun prepareCHeaders(ctx: Context): String? {
+    return try {
+        val dir = java.io.File(ctx.filesDir, "tcc")
+        val marker = java.io.File(dir, "ready-v1")
+        if (!marker.exists()) {
+            val inc = java.io.File(dir, "include")
+            inc.mkdirs()
+            for (name in ctx.assets.list("tcc/include") ?: emptyArray()) {
+                ctx.assets.open("tcc/include/" + name).use { input ->
+                    java.io.File(inc, name).outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            marker.writeText("ok")
+        }
+        dir.absolutePath
+    } catch (t: Throwable) {
+        null
+    }
+}
+
+fun Offline.runC(ctx: Context, code: String, onOut: (String) -> Unit, onDone: (Int) -> Unit): LiveSession? {
+    if (!CNative.load()) return null
+    val libDir = prepareCHeaders(ctx) ?: return null
+    val handles = try { CNative.start(code, libDir) } catch (t: Throwable) { null } ?: return null
+    val pid = handles[0].toInt()
+    val stdinStream = java.io.FileOutputStream(
+        android.os.ParcelFileDescriptor.adoptFd(handles[1].toInt()).fileDescriptor
+    )
+    val outStream = java.io.FileInputStream(
+        android.os.ParcelFileDescriptor.adoptFd(handles[2].toInt()).fileDescriptor
+    )
+    val session = object : LiveSession() {
+        override fun send(line: String) {
+            try { stdinStream.write((line + "\n").toByteArray()); stdinStream.flush() } catch (_: Throwable) {}
+        }
+        override fun stop() { CNative.kill9(pid) }
+    }
+    Thread {
+        val buf = ByteArray(4096)
+        try {
+            while (true) {
+                val n = outStream.read(buf)
+                if (n < 0) break
+                onOut(String(buf, 0, n, Charsets.UTF_8))
+            }
+        } catch (_: Throwable) {}
+        val code0 = CNative.waitFor(pid)
+        session.exitCode = code0
+        session.finished = true
+        try { stdinStream.close(); outStream.close() } catch (_: Throwable) {}
+        onDone(code0)
+    }.start()
+    return session
+}
+
 fun Offline.run(ctx: Context, langId: String, code: String, onOut: (String) -> Unit, onDone: (Int) -> Unit): LiveSession? =
     when (langId) {
         "python" -> runPython(ctx, code, onOut, onDone)
+        "c" -> runC(ctx, code, onOut, onDone)
         else -> null
     }
 
-fun Offline.supports(langId: String) = langId == "python"
+fun Offline.supports(langId: String) = langId == "python" || langId == "c"
