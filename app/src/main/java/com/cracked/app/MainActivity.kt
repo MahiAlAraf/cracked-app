@@ -32,11 +32,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppState.init(applicationContext)
+        Accounts.init(applicationContext)
         Fonts.init(applicationContext)
         Feedback.init(applicationContext)
         Notify.ensureChannel(this)
-        if (AppState.notifyOn) Notify.schedule(this)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -103,7 +102,17 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     val go: (Nav) -> Unit = { stack.add(it) }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
-    val hasProfile = AppState.hasProfile()
+    val signedIn = Accounts.activeId.value != null
+    val hasProfile = signedIn && AppState.hasProfile()
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(signedIn) {
+        stack.clear()
+        stack.add(Nav.Root)
+        tab = 0
+        if (signedIn) {
+            if (AppState.notifyOn) Notify.schedule(appCtx) else Notify.cancel(appCtx)
+        }
+    }
     val p = LocalPalette.current
 
     BackHandler(enabled = hasProfile && (stack.size > 1 || tab != 0)) {
@@ -118,7 +127,7 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
     }
 
     if (!hasProfile) {
-        OnboardingScreen()
+        ProfilePickerScreen()
     } else {
         Column(
             Modifier

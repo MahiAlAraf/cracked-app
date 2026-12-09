@@ -24,3 +24,8 @@ Sources: https://github.com/google/fonts (ofl/ and apache/ directories).
 | File | Font | Licence | Use |
 |---|---|---|---|
 | poppins_*.ttf | Poppins | SIL OFL 1.1 | App text and certificate small print |
+
+## Choosable interface fonts (Settings > Customization > Font)
+
+All are variable fonts under the SIL Open Font License 1.1, from the Google Fonts repository:
+Inter, Roboto, Space Grotesk, Outfit, Plus Jakarta Sans, Rubik, Nunito, DM Sans, JetBrains Mono (plus Poppins above).

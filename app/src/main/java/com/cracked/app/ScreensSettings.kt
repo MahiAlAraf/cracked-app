@@ -5,7 +5,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.util.Patterns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -42,7 +42,7 @@ internal fun saveAvatar(ctx: Context, bytes: ByteArray): String? {
     val side = min(src.width, src.height)
     val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
     val small = Bitmap.createScaledBitmap(square, 400, 400, true)
-    val file = File(ctx.filesDir, "avatar.jpg")
+    val file = File(ctx.filesDir, "avatar_${AppState.profileId}.jpg")
     file.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 90, it) }
     return file.absolutePath
 }
@@ -72,30 +72,14 @@ private fun ThemeSwatch(t: ThemeDef, selected: Boolean, modifier: Modifier) {
 @Composable
 fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(AppState.name) }
     var email by remember { mutableStateOf(AppState.email) }
+    var location by remember { mutableStateOf(AppState.extras["location"] ?: "") }
     var judge by remember { mutableStateOf(AppState.judgeUrl) }
     var hour by remember { mutableIntStateOf(AppState.notifyHour) }
     var msg by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
-
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch {
-                val path = withContext(Dispatchers.IO) {
-                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    if (bytes == null) null else saveAvatar(ctx, bytes)
-                }
-                if (path != null) {
-                    AppState.setAvatar(path)
-                    msg = "Profile picture updated."
-                } else {
-                    msg = "Could not read that picture."
-                }
-            }
-        }
-    }
+    var section by rememberSaveable { mutableStateOf("profile") }
 
     fun applyNotify(on: Boolean, h: Int) {
         AppState.notifyOn = on
@@ -105,164 +89,201 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
     }
 
     ScreenFrame("SETTINGS", back, profile = back == null) {
-        SectionLabel("profile picture")
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Avatar(84.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                BrutalButton("UPLOAD PHOTO", filled = false) { photoPicker.launch("image/*") }
-                if (AppState.avatarPath.isNotEmpty()) {
-                    BrutalButton("REMOVE", filled = false) {
-                        try {
-                            File(AppState.avatarPath).delete()
-                        } catch (e: Exception) {
-                            // Nothing to delete.
-                        }
-                        AppState.setAvatar("")
-                        msg = "Profile picture removed."
-                    }
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                "profile" to "Profile", "custom" to "Customization",
+                "ai" to "AI Settings", "other" to "More"
+            ).forEach { (id, label) ->
+                Chip(label, section == id) {
+                    section = id
+                    msg = ""
                 }
             }
         }
 
-        SectionLabel("profile")
-        BrutalField(name, { name = it }, label = "name", singleLine = true)
-        BrutalField(email, { email = it }, label = "email", singleLine = true)
-        BText("Changes apply to new certificates. Issued ones keep their name.", 12.sp, FontWeight.Normal)
-        BrutalButton("SAVE PROFILE") {
-            if (name.isNotBlank() && Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
-                AppState.saveProfile(name.trim(), email.trim())
-                msg = "Profile saved."
-            } else {
-                msg = "Enter a name and a valid email."
-            }
-        }
+        when (section) {
+            "profile" -> {
+                SectionLabel("profile picture")
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Avatar(84.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                        PhotoButtons { msg = it }
+                    }
+                }
 
-        SectionLabel("language")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("English", AppState.lang == "en") {
-                AppState.lang = "en"
-                AppState.saveSettings()
-            }
-            Chip("\u09AC\u09BE\u0982\u09B2\u09BE", AppState.lang == "bn") {
-                AppState.lang = "bn"
-                AppState.saveSettings()
-            }
-        }
-        BText("Bangla changes the app's menus and buttons. Lessons and code stay in English. Bangla text you type works in names, certificates, cover pages and handwriting.", 12.sp, FontWeight.Normal)
+                SectionLabel("details")
+                BrutalField(name, { name = it }, label = "name", singleLine = true)
+                BrutalField(email, { email = it }, label = "email", singleLine = true)
+                if (email.isNotBlank() && !isValidEmail(email)) BText(EMAIL_ERROR, 12.sp, FontWeight.Bold)
+                LocationPicker(location, { location = it }) { msg = it }
+                BText("Changes apply to new certificates. Issued ones keep their name.", 12.sp, FontWeight.Normal)
+                BrutalButton("SAVE PROFILE") {
+                    if (name.isNotBlank() && isValidEmail(email)) {
+                        AppState.saveProfile(name.trim(), email.trim())
+                        AppState.extras["location"] = location.trim()
+                        AppState.saveSettings()
+                        Accounts.syncNames()
+                        msg = "Profile saved."
+                    } else {
+                        msg = if (name.isBlank()) "Enter your name." else EMAIL_ERROR
+                    }
+                }
 
-        SectionLabel("click sound")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("On", AppState.soundOn) {
-                AppState.soundOn = true
-                AppState.saveSettings()
+                AccountSection { msg = it }
             }
-            Chip("Off", !AppState.soundOn) {
-                AppState.soundOn = false
-                AppState.saveSettings()
-            }
-        }
-        if (AppState.soundOn) {
-            BText("Pick the sound you like. Tap one to hear it.", 12.sp, FontWeight.Normal)
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Feedback.SOUNDS.forEachIndexed { i, name ->
-                    Chip("${i + 1} $name", AppState.soundId == i) {
-                        AppState.soundId = i
+
+            "custom" -> {
+                SectionLabel("language")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("English", AppState.lang == "en") {
+                        AppState.lang = "en"
+                        AppState.saveSettings()
+                    }
+                    Chip("\u09AC\u09BE\u0982\u09B2\u09BE", AppState.lang == "bn") {
+                        AppState.lang = "bn"
                         AppState.saveSettings()
                     }
                 }
-            }
-        }
+                BText("Bangla changes the menus, buttons and lessons. Code and certificates stay in English.", 12.sp, FontWeight.Normal)
 
-        SectionLabel("vibration")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("On", AppState.vibrateOn) {
-                AppState.vibrateOn = true
-                AppState.saveSettings()
-            }
-            Chip("Off", !AppState.vibrateOn) {
-                AppState.vibrateOn = false
-                AppState.saveSettings()
-            }
-        }
-        BText("Sound and vibration are separate. Turn on either one or both, and every tap in the app will use them.", 12.sp, FontWeight.Normal)
-
-        SectionLabel("colour theme")
-        THEMES.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { t -> ThemeSwatch(t, t.id == AppState.themeId, Modifier.weight(1f)) }
-            }
-        }
-
-        SectionLabel("daily quiz alert")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("On", AppState.notifyOn) { applyNotify(true, hour) }
-            Chip("Off", !AppState.notifyOn) { applyNotify(false, hour) }
-        }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BrutalButton("-", Modifier.width(70.dp), filled = false) {
-                hour = (hour + 23) % 24
-                applyNotify(AppState.notifyOn, hour)
-            }
-            BText("%02d:00".format(hour), 22.sp, FontWeight.Black)
-            BrutalButton("+", Modifier.width(70.dp), filled = false) {
-                hour = (hour + 1) % 24
-                applyNotify(AppState.notifyOn, hour)
-            }
-        }
-
-        SectionLabel("ai service")
-        val providerName = AiProviders.byId(AppState.aiProvider).label
-        BText(
-            if (AppState.aiReady) "ACTIVE: $providerName" else "NOT SET UP",
-            14.sp, FontWeight.Black
-        )
-        BText("Choose Anthropic, ChatGPT, Gemini or your own server, set the model and add the key.", 12.sp, FontWeight.Normal)
-        BrutalButton("OPEN AI SERVICE", filled = false) { openAi() }
-
-        SectionLabel("compiler server")
-        BrutalField(judge, { judge = it }, label = "judge0 url", singleLine = true)
-        BrutalButton("SAVE COMPILER SETTINGS") {
-            AppState.judgeUrl = judge.trim().ifEmpty { "https://ce.judge0.com" }
-            AppState.saveSettings()
-            msg = "Saved."
-        }
-
-        SectionLabel("app updates")
-        val version = try {
-            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
-        } catch (e: Exception) {
-            "?"
-        }
-        BText("INSTALLED VERSION $version", 13.sp, FontWeight.Bold)
-        BrutalButton("CHECK FOR UPDATES", filled = false) {
-            try {
-                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)))
-            } catch (e: Exception) {
-                msg = "No browser found."
-            }
-        }
-        BText("Opens the releases page. Download the newest APK and install it over this one.", 12.sp, FontWeight.Normal)
-
-        SectionLabel("history")
-        BText("Deleting history erases progress, points, levels, streak and quiz records. Certificates are kept.", 12.sp, FontWeight.Normal)
-        if (!confirmDelete) {
-            BrutalButton("DELETE HISTORY", filled = false) { confirmDelete = true }
-        } else {
-            BText("ARE YOU SURE? THIS CANNOT BE UNDONE.", 14.sp, FontWeight.Black)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BrutalButton("YES, DELETE", Modifier.weight(1f)) {
-                    AppState.clearHistory()
-                    confirmDelete = false
-                    msg = "History deleted."
+                SectionLabel("font")
+                BText("Pick the typeface of the whole app. Code and the terminal always stay monospace.", 12.sp, FontWeight.Normal)
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    APP_FONTS.forEach { f ->
+                        Chip(f.label, AppState.fontId == f.id) {
+                            AppState.fontId = f.id
+                            AppState.saveSettings()
+                        }
+                    }
                 }
-                BrutalButton("CANCEL", Modifier.weight(1f), filled = false) { confirmDelete = false }
+                BText("The quick brown fox jumps over the lazy dog 0123456789", 15.sp, FontWeight.Medium)
+
+                SectionLabel("click sound")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("On", AppState.soundOn) {
+                        AppState.soundOn = true
+                        AppState.saveSettings()
+                    }
+                    Chip("Off", !AppState.soundOn) {
+                        AppState.soundOn = false
+                        AppState.saveSettings()
+                    }
+                }
+                if (AppState.soundOn) {
+                    BText("Pick the sound you like. Tap one to hear it.", 12.sp, FontWeight.Normal)
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Feedback.SOUNDS.forEachIndexed { i, soundName ->
+                            Chip("${i + 1} $soundName", AppState.soundId == i) {
+                                AppState.soundId = i
+                                AppState.saveSettings()
+                            }
+                        }
+                    }
+                }
+
+                SectionLabel("vibration")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("On", AppState.vibrateOn) {
+                        AppState.vibrateOn = true
+                        AppState.saveSettings()
+                    }
+                    Chip("Off", !AppState.vibrateOn) {
+                        AppState.vibrateOn = false
+                        AppState.saveSettings()
+                    }
+                }
+                BText("Sound and vibration are separate. Turn on either one or both, and every tap in the app will use them.", 12.sp, FontWeight.Normal)
+
+                SectionLabel("colour theme")
+                THEMES.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { t -> ThemeSwatch(t, t.id == AppState.themeId, Modifier.weight(1f)) }
+                    }
+                }
+            }
+
+            "ai" -> {
+                SectionLabel("ai service")
+                val providerName = AiProviders.byId(AppState.aiProvider).label
+                BText(
+                    if (AppState.aiReady) "ACTIVE: $providerName" else "NOT SET UP",
+                    14.sp, FontWeight.Black
+                )
+                BText("Choose Anthropic, ChatGPT, Gemini or your own server, set the model and add the key.", 12.sp, FontWeight.Normal)
+                BrutalButton("OPEN AI SERVICE", filled = false) { openAi() }
+            }
+
+            else -> {
+                SectionLabel("daily quiz alert")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("On", AppState.notifyOn) { applyNotify(true, hour) }
+                    Chip("Off", !AppState.notifyOn) { applyNotify(false, hour) }
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BrutalButton("-", Modifier.width(70.dp), filled = false) {
+                        hour = (hour + 23) % 24
+                        applyNotify(AppState.notifyOn, hour)
+                    }
+                    BText("%02d:00".format(hour), 22.sp, FontWeight.Black)
+                    BrutalButton("+", Modifier.width(70.dp), filled = false) {
+                        hour = (hour + 1) % 24
+                        applyNotify(AppState.notifyOn, hour)
+                    }
+                }
+
+                SectionLabel("compiler server")
+                BText("Python and C run on your phone without internet. Other languages use this server.", 12.sp, FontWeight.Normal)
+                BrutalField(judge, { judge = it }, label = "judge0 url", singleLine = true)
+                BrutalButton("SAVE COMPILER SETTINGS") {
+                    AppState.judgeUrl = judge.trim().ifEmpty { "https://ce.judge0.com" }
+                    AppState.saveSettings()
+                    msg = "Saved."
+                }
+
+                SectionLabel("app updates")
+                val version = try {
+                    ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
+                } catch (e: Exception) {
+                    "?"
+                }
+                BText("INSTALLED VERSION $version", 13.sp, FontWeight.Bold)
+                BrutalButton("CHECK FOR UPDATES", filled = false) {
+                    try {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL)))
+                    } catch (e: Exception) {
+                        msg = "No browser found."
+                    }
+                }
+                BText("Opens the releases page. Download the newest APK and install it over this one.", 12.sp, FontWeight.Normal)
+
+                SectionLabel("history")
+                BText("Deleting history erases progress, points, levels, streak and quiz records of this profile. Certificates are kept.", 12.sp, FontWeight.Normal)
+                if (!confirmDelete) {
+                    BrutalButton("DELETE HISTORY", filled = false) { confirmDelete = true }
+                } else {
+                    BText("ARE YOU SURE? THIS CANNOT BE UNDONE.", 14.sp, FontWeight.Black)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BrutalButton("YES, DELETE", Modifier.weight(1f)) {
+                            AppState.clearHistory()
+                            confirmDelete = false
+                            msg = "History deleted."
+                        }
+                        BrutalButton("CANCEL", Modifier.weight(1f), filled = false) { confirmDelete = false }
+                    }
+                }
             }
         }
 

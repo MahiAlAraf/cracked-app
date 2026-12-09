@@ -69,7 +69,10 @@ fun normalize(s: String): String = s.trim().lowercase().replace(Regex("\\s+"), "
 
 object AppState {
     private var prefs: SharedPreferences? = null
-    private var loaded = false
+
+    /** Id of the signed-in local profile. Each profile has its own preferences file. */
+    var profileId by mutableStateOf("")
+    var fontId by mutableStateOf("poppins")
 
     var name by mutableStateOf("")
     var email by mutableStateOf("")
@@ -104,10 +107,34 @@ object AppState {
     /** Ids of the custom syllabi the student created (see Courses.customId). */
     val syllabi = mutableStateListOf<String>()
 
-    fun init(context: Context) {
-        if (loaded) return
-        val p = context.getSharedPreferences("cracked", Context.MODE_PRIVATE)
+    /** Preferences file of a profile. The first profile keeps the file older versions used. */
+    fun prefsNameOf(id: String): String = if (id == "legacy") "cracked" else "cracked_$id"
+
+    /** Signs out: nothing of the previous profile stays in memory. */
+    fun unload() {
+        prefs = null
+        profileId = ""
+        name = ""
+        email = ""
+        extras.clear()
+        avatarPath = ""
+        avatarVersion += 1
+        solved.clear()
+        lessonsDone.clear()
+        points.clear()
+        attempts.clear()
+        certs.clear()
+        syllabi.clear()
+        streak = 0
+        lastDaily = ""
+    }
+
+    /** Loads every setting and all progress of one profile. */
+    fun load(context: Context, id: String) {
+        val p = context.getSharedPreferences(prefsNameOf(id), Context.MODE_PRIVATE)
         prefs = p
+        profileId = id
+        fontId = p.getString("fontId", "poppins") ?: "poppins"
         name = p.getString("name", "") ?: ""
         email = p.getString("email", "") ?: ""
         themeId = p.getString("theme", null) ?: (if (p.getBoolean("dark", true)) "noir" else "paper")
@@ -160,7 +187,7 @@ object AppState {
                 )
             )
         }
-        loaded = true
+        avatarVersion += 1
     }
 
     /** True when the chosen provider has a key (and, for custom, a server address). */
@@ -180,6 +207,7 @@ object AppState {
         e.putString("theme", themeId)
         e.putString("avatarPath", avatarPath)
         e.putString("lang", lang)
+        e.putString("fontId", fontId)
         e.putBoolean("soundOn", soundOn)
         e.putInt("soundId", soundId)
         e.putBoolean("vibrateOn", vibrateOn)

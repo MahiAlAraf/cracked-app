@@ -142,6 +142,7 @@ private var poppinsCache: FontFamily? = null
 
 /** Bundled Poppins (SIL OFL): the bold geometric sans used across the app. */
 fun poppinsFamily(ctx: Context): FontFamily? {
+    selectedAppFamily(ctx, AppState.fontId)?.let { return it }
     poppinsCache?.let { return it }
     return try {
         val f = FontFamily(

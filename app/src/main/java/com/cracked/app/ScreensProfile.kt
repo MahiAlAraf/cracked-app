@@ -45,39 +45,11 @@ fun ProfileScreen(back: () -> Unit) {
     var bio by remember { mutableStateOf(AppState.extras["bio"] ?: "") }
     var msg by remember { mutableStateOf("") }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch {
-                val path = withContext(Dispatchers.IO) {
-                    val bytes = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    if (bytes == null) null else saveAvatar(ctx, bytes)
-                }
-                if (path != null) {
-                    AppState.setAvatar(path)
-                    msg = "Profile picture updated."
-                } else {
-                    msg = "Could not read that picture."
-                }
-            }
-        }
-    }
-
     ScreenFrame("MY PROFILE", back) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Avatar(110.dp)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                BrutalButton("UPLOAD PHOTO", filled = false) { picker.launch("image/*") }
-                if (AppState.avatarPath.isNotEmpty()) {
-                    BrutalButton("REMOVE", filled = false) {
-                        try {
-                            File(AppState.avatarPath).delete()
-                        } catch (e: Exception) {
-                            // Nothing to delete.
-                        }
-                        AppState.setAvatar("")
-                        msg = "Profile picture removed."
-                    }
-                }
+                PhotoButtons { msg = it }
             }
         }
 
@@ -90,6 +62,7 @@ fun ProfileScreen(back: () -> Unit) {
         SectionLabel("profile")
         BrutalField(name, { name = it }, label = "name", singleLine = true)
         BrutalField(email, { email = it }, label = "email", singleLine = true, keyboard = KeyboardType.Email)
+        if (email.isNotBlank() && !isValidEmail(email)) BText(EMAIL_ERROR, 12.sp, FontWeight.Bold)
 
         SectionLabel("optional details")
         BText("You can leave these empty. Institution, department and student id fill in your cover pages.", 12.sp, FontWeight.Normal)
@@ -97,11 +70,11 @@ fun ProfileScreen(back: () -> Unit) {
         BrutalField(department, { department = it }, label = "department", singleLine = true)
         BrutalField(studentId, { studentId = it }, label = "student id", singleLine = true)
         BrutalField(phone, { phone = it }, label = "phone", singleLine = true, keyboard = KeyboardType.Phone)
-        BrutalField(location, { location = it }, label = "location", singleLine = true)
+        LocationPicker(location, { location = it }) { msg = it }
         BrutalField(bio, { bio = it }, label = "about me", minHeight = 80.dp)
 
         BrutalButton("SAVE PROFILE") {
-            if (name.isNotBlank() && Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) {
+            if (name.isNotBlank() && isValidEmail(email)) {
                 AppState.saveProfile(name.trim(), email.trim())
                 AppState.extras["phone"] = phone.trim()
                 AppState.extras["institution"] = institution.trim()
@@ -110,9 +83,10 @@ fun ProfileScreen(back: () -> Unit) {
                 AppState.extras["location"] = location.trim()
                 AppState.extras["bio"] = bio.trim()
                 AppState.saveSettings()
+                Accounts.syncNames()
                 msg = "Profile saved."
             } else {
-                msg = "Enter a name and a valid email."
+                msg = if (name.isBlank()) "Enter your name." else EMAIL_ERROR
             }
         }
         BText("Changes apply to new certificates. Issued ones keep their name.", 12.sp, FontWeight.Normal)
