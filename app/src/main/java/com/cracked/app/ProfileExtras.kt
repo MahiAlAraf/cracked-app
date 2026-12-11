@@ -151,10 +151,7 @@ fun AccountSection(onMessage: (String) -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
 
     SectionLabel("password")
-    BText(
-        if (prof.hasPassword) "This profile has a password." else "No password yet. Anyone holding this phone can open it.",
-        12.sp, FontWeight.Normal
-    )
+    Note(if (prof.hasPassword) "This profile has a password." else "No password yet. Anyone holding this phone can open it.")
     if (prof.hasPassword) BrutalField(oldPw, { oldPw = it }, label = "current password", singleLine = true, password = true)
     BrutalField(newPw, { newPw = it }, label = if (prof.hasPassword) "new password" else "password", singleLine = true, password = true)
     BrutalButton(if (prof.hasPassword) "CHANGE PASSWORD" else "SET PASSWORD", filled = false) {
@@ -184,11 +181,8 @@ fun AccountSection(onMessage: (String) -> Unit) {
             Chip("On", prof.quick) { Accounts.setQuick(id, true) }
             Chip("Off", !prof.quick) { Accounts.setQuick(id, false) }
         }
-        BText(
-            if (prof.quick) "Quick login is on: tapping your profile opens the app right away."
-            else "Quick login is off: you must type the password every time you open this profile.",
-            12.sp, FontWeight.Normal
-        )
+        Note(if (prof.quick) "Quick login is on: tapping your profile opens the app right away."
+            else "Quick login is off: you must type the password every time you open this profile.")
     }
 
     SectionLabel("switch profile")

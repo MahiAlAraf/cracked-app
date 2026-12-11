@@ -76,7 +76,7 @@ object AppState {
 
     var name by mutableStateOf("")
     var email by mutableStateOf("")
-    var themeId by mutableStateOf("noir")
+    var themeId by mutableStateOf("paper")
     /** Interface language: "en" or "bn". */
     var lang by mutableStateOf("en")
     var soundOn by mutableStateOf(false)
@@ -137,7 +137,7 @@ object AppState {
         fontId = p.getString("fontId", "poppins") ?: "poppins"
         name = p.getString("name", "") ?: ""
         email = p.getString("email", "") ?: ""
-        themeId = p.getString("theme", null) ?: (if (p.getBoolean("dark", true)) "noir" else "paper")
+        themeId = p.getString("theme", null) ?: (if (p.contains("dark") && p.getBoolean("dark", false)) "noir" else "paper")
         avatarPath = p.getString("avatarPath", "") ?: ""
         lang = p.getString("lang", "en") ?: "en"
         soundOn = p.getBoolean("soundOn", false)

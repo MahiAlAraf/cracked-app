@@ -119,7 +119,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                 BrutalField(email, { email = it }, label = "email", singleLine = true)
                 if (email.isNotBlank() && !isValidEmail(email)) BText(EMAIL_ERROR, 12.sp, FontWeight.Bold)
                 LocationPicker(location, { location = it }) { msg = it }
-                BText("Changes apply to new certificates. Issued ones keep their name.", 12.sp, FontWeight.Normal)
+                Note("Changes apply to new certificates. Issued ones keep their name.")
                 BrutalButton("SAVE PROFILE") {
                     if (name.isNotBlank() && isValidEmail(email)) {
                         AppState.saveProfile(name.trim(), email.trim())
@@ -147,10 +147,10 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                         AppState.saveSettings()
                     }
                 }
-                BText("Bangla changes the menus, buttons and lessons. Code and certificates stay in English.", 12.sp, FontWeight.Normal)
+                Note("Bangla changes the menus, buttons and lessons. Code and certificates stay in English.")
 
                 SectionLabel("font")
-                BText("Pick the typeface of the whole app. Code and the terminal always stay monospace.", 12.sp, FontWeight.Normal)
+                Note("Pick the typeface of the whole app. Code and the terminal always stay monospace.")
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -176,7 +176,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                     }
                 }
                 if (AppState.soundOn) {
-                    BText("Pick the sound you like. Tap one to hear it.", 12.sp, FontWeight.Normal)
+                    Note("Pick the sound you like. Tap one to hear it.")
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -201,7 +201,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                         AppState.saveSettings()
                     }
                 }
-                BText("Sound and vibration are separate. Turn on either one or both, and every tap in the app will use them.", 12.sp, FontWeight.Normal)
+                Note("Sound and vibration are separate. Turn on either one or both, and every tap in the app will use them.")
 
                 SectionLabel("colour theme")
                 THEMES.chunked(3).forEach { row ->
@@ -218,7 +218,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                     if (AppState.aiReady) "ACTIVE: $providerName" else "NOT SET UP",
                     14.sp, FontWeight.Black
                 )
-                BText("Choose Anthropic, ChatGPT, Gemini or your own server, set the model and add the key.", 12.sp, FontWeight.Normal)
+                Note("Choose Anthropic, ChatGPT, Gemini or your own server, set the model and add the key.")
                 BrutalButton("OPEN AI SERVICE", filled = false) { openAi() }
             }
 
@@ -245,7 +245,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                 }
 
                 SectionLabel("compiler server")
-                BText("Python and C run on your phone without internet. Other languages use this server.", 12.sp, FontWeight.Normal)
+                Note("Python and C run on your phone without internet. Other languages use this server.")
                 BrutalField(judge, { judge = it }, label = "judge0 url", singleLine = true)
                 BrutalButton("SAVE COMPILER SETTINGS") {
                     AppState.judgeUrl = judge.trim().ifEmpty { "https://ce.judge0.com" }
@@ -267,10 +267,10 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                         msg = "No browser found."
                     }
                 }
-                BText("Opens the releases page. Download the newest APK and install it over this one.", 12.sp, FontWeight.Normal)
+                Note("Opens the releases page. Download the newest APK and install it over this one.")
 
                 SectionLabel("history")
-                BText("Deleting history erases progress, points, levels, streak and quiz records of this profile. Certificates are kept.", 12.sp, FontWeight.Normal)
+                Note("Deleting history erases progress, points, levels, streak and quiz records of this profile. Certificates are kept.")
                 if (!confirmDelete) {
                     BrutalButton("DELETE HISTORY", filled = false) { confirmDelete = true }
                 } else {

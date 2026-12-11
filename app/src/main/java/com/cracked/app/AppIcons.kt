@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -22,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Simple line icons drawn in code, so the app needs no icon library. */
-enum class AppIcon { LEARN, COMPILER, QUIZ, CERT, PEN, COVER, SYLLABUS, CHECK, LESSON, PROBLEM }
+enum class AppIcon { LEARN, COMPILER, QUIZ, CERT, PEN, COVER, SYLLABUS, CHECK, LESSON, PROBLEM, SNAKE, CUBE, BRACES, TAGS, GEAR, FACETS }
 
 @Composable
 fun LineIcon(icon: AppIcon, color: Color, size: Dp = 30.dp) {
@@ -99,6 +100,60 @@ fun LineIcon(icon: AppIcon, color: Color, size: Dp = 30.dp) {
                 drawRoundRect(color, p(0.2f, 0.1f), Size(w * 0.6f, h * 0.8f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f), style = stroke)
                 for (i in 0..2) drawLine(color, p(0.34f, 0.32f + i * 0.18f), p(0.66f, 0.32f + i * 0.18f), stroke.width, StrokeCap.Round)
             }
+            AppIcon.SNAKE -> {
+                val body = Path().apply {
+                    moveTo(w * 0.82f, h * 0.18f)
+                    cubicTo(w * 0.5f, h * 0.0f, w * 0.18f, h * 0.2f, w * 0.34f, h * 0.4f)
+                    cubicTo(w * 0.5f, h * 0.58f, w * 0.78f, h * 0.5f, w * 0.78f, h * 0.7f)
+                    cubicTo(w * 0.78f, h * 0.92f, w * 0.4f, h * 1.0f, w * 0.16f, h * 0.82f)
+                }
+                drawPath(body, color, style = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawCircle(color, w * 0.05f, p(0.7f, 0.2f))
+            }
+            AppIcon.CUBE -> {
+                val top = Path().apply { moveTo(w * 0.5f, h * 0.1f); lineTo(w * 0.88f, h * 0.3f); lineTo(w * 0.5f, h * 0.5f); lineTo(w * 0.12f, h * 0.3f); close() }
+                val left = Path().apply { moveTo(w * 0.12f, h * 0.3f); lineTo(w * 0.12f, h * 0.7f); lineTo(w * 0.5f, h * 0.9f); lineTo(w * 0.5f, h * 0.5f) }
+                val right = Path().apply { moveTo(w * 0.88f, h * 0.3f); lineTo(w * 0.88f, h * 0.7f); lineTo(w * 0.5f, h * 0.9f) }
+                drawPath(top, color, style = stroke)
+                drawPath(left, color, style = stroke)
+                drawPath(right, color, style = stroke)
+            }
+            AppIcon.BRACES -> {
+                val l = Path().apply {
+                    moveTo(w * 0.38f, h * 0.14f)
+                    cubicTo(w * 0.22f, h * 0.14f, w * 0.3f, h * 0.46f, w * 0.14f, h * 0.5f)
+                    cubicTo(w * 0.3f, h * 0.54f, w * 0.22f, h * 0.86f, w * 0.38f, h * 0.86f)
+                }
+                val r = Path().apply {
+                    moveTo(w * 0.62f, h * 0.14f)
+                    cubicTo(w * 0.78f, h * 0.14f, w * 0.7f, h * 0.46f, w * 0.86f, h * 0.5f)
+                    cubicTo(w * 0.7f, h * 0.54f, w * 0.78f, h * 0.86f, w * 0.62f, h * 0.86f)
+                }
+                drawPath(l, color, style = stroke)
+                drawPath(r, color, style = stroke)
+            }
+            AppIcon.TAGS -> {
+                val l = Path().apply { moveTo(w * 0.32f, h * 0.24f); lineTo(w * 0.08f, h * 0.5f); lineTo(w * 0.32f, h * 0.76f) }
+                val r = Path().apply { moveTo(w * 0.68f, h * 0.24f); lineTo(w * 0.92f, h * 0.5f); lineTo(w * 0.68f, h * 0.76f) }
+                drawPath(l, color, style = stroke)
+                drawPath(r, color, style = stroke)
+                drawLine(color, p(0.56f, 0.2f), p(0.44f, 0.8f), stroke.width, StrokeCap.Round)
+            }
+            AppIcon.GEAR -> {
+                drawCircle(color, w * 0.16f, p(0.5f, 0.5f), style = stroke)
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    val c = Math.cos(a).toFloat()
+                    val s = Math.sin(a).toFloat()
+                    drawLine(color, p(0.5f + c * 0.3f, 0.5f + s * 0.3f), p(0.5f + c * 0.42f, 0.5f + s * 0.42f), w * 0.12f, StrokeCap.Round)
+                }
+                drawCircle(color, w * 0.3f, p(0.5f, 0.5f), style = stroke)
+            }
+            AppIcon.FACETS -> {
+                val outer = Path().apply { moveTo(w * 0.12f, h * 0.12f); lineTo(w * 0.88f, h * 0.12f); lineTo(w * 0.5f, h * 0.5f); lineTo(w * 0.88f, h * 0.88f); lineTo(w * 0.12f, h * 0.88f); close() }
+                drawPath(outer, color, style = stroke)
+                drawLine(color, p(0.12f, 0.12f), p(0.5f, 0.5f), stroke.width, StrokeCap.Round)
+            }
             AppIcon.PROBLEM -> {
                 val q = Path().apply {
                     moveTo(w * 0.3f, h * 0.34f)
@@ -112,33 +167,57 @@ fun LineIcon(icon: AppIcon, color: Color, size: Dp = 30.dp) {
     }
 }
 
-private data class LangBadge(val mono: String, val bg: Color, val fg: Color)
+private data class LangBadge(val icon: AppIcon, val bg: Color, val fg: Color)
 
 private fun badgeFor(courseId: String): LangBadge {
     val base = if (Courses.isCustom(courseId)) courseId.split("-").getOrElse(1) { courseId } else courseId
     return when (base) {
-        "python" -> LangBadge("Py", Color(0xFF3776AB), Color(0xFFFFD43B))
-        "java" -> LangBadge("Jv", Color(0xFFE76F00), Color.White)
-        "javascript" -> LangBadge("JS", Color(0xFFF7DF1E), Color(0xFF1A1A1A))
-        "html" -> LangBadge("</>", Color(0xFFE34F26), Color.White)
-        "rust" -> LangBadge("Rs", Color(0xFF8A3B12), Color(0xFFFFE0C2))
-        "kotlin" -> LangBadge("Kt", Color(0xFF7F52FF), Color.White)
-        else -> LangBadge("</>", Color(0xFF444444), Color.White)
+        "python" -> LangBadge(AppIcon.SNAKE, Color(0xFF3776AB), Color(0xFFFFD43B))
+        "java" -> LangBadge(AppIcon.CUBE, Color(0xFFE76F00), Color.White)
+        "javascript" -> LangBadge(AppIcon.BRACES, Color(0xFFF7DF1E), Color(0xFF1A1A1A))
+        "html" -> LangBadge(AppIcon.TAGS, Color(0xFFE34F26), Color.White)
+        "rust" -> LangBadge(AppIcon.GEAR, Color(0xFF8A3B12), Color(0xFFFFE0C2))
+        "kotlin" -> LangBadge(AppIcon.FACETS, Color(0xFF7F52FF), Color.White)
+        else -> LangBadge(AppIcon.TAGS, Color(0xFF444444), Color.White)
     }
 }
 
-/** A coloured monogram tile for a programming language (an original badge, not the official logo). */
+/** Loads assets/langlogos/<language>.png if the owner added one. Returns null when there is none. */
+@Composable
+private fun rememberLogoFile(courseId: String): androidx.compose.ui.graphics.ImageBitmap? {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val base = if (Courses.isCustom(courseId)) courseId.split("-").getOrElse(1) { courseId } else courseId
+    return androidx.compose.runtime.remember(base) {
+        try {
+            ctx.assets.open("langlogos/$base.png").use {
+                android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap()
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+}
+
+/**
+ * A tile for a programming language. It shows a logo picture when one is placed in
+ * app/src/main/assets/langlogos/<language>.png, otherwise a coloured tile with a simple symbol.
+ */
 @Composable
 fun LangMark(courseId: String, size: Dp = 54.dp) {
     val b = badgeFor(courseId)
     val p = LocalPalette.current
+    val logo = rememberLogoFile(courseId)
     Box(
         Modifier
             .size(size)
-            .background(b.bg, RoundedCornerShape(12.dp))
+            .background(if (logo != null) Color.White else b.bg, RoundedCornerShape(12.dp))
             .border(3.dp, p.fg, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center
     ) {
-        BText(b.mono, if (b.mono.length > 2) 15.sp else 20.sp, FontWeight.Black, color = b.fg)
+        if (logo != null) {
+            androidx.compose.foundation.Image(logo, null, Modifier.size(size * 0.7f))
+        } else {
+            LineIcon(b.icon, b.fg, size * 0.58f)
+        }
     }
 }
