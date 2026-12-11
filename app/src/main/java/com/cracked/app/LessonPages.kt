@@ -20,7 +20,9 @@ object LessonPages {
             "javascript" to PAGES_JS,
             "html" to PAGES_HTML,
             "rust" to PAGES_RUST,
-            "kotlin" to PAGES_KOTLIN
+            "kotlin" to PAGES_KOTLIN,
+            "c" to PAGES_C,
+            "cpp" to PAGES_CPP
         )
     }
 
