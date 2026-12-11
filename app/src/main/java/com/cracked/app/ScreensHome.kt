@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -44,19 +45,34 @@ internal fun StatBox(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun MenuTile(number: String, title: String, subtitle: String, filled: Boolean = false, onClick: () -> Unit) {
     val outer = LocalPalette.current
-    val tint = if ((number.toIntOrNull() ?: 0) % 2 == 1) outer.accent else outer.accent2
-    val onTint = if ((number.toIntOrNull() ?: 0) % 2 == 1) outer.onAccent else outer.onAccent2
+    val odd = (number.filter { it.isDigit() }.toIntOrNull() ?: 0) % 2 == 1
+    val tint = if (odd) outer.accent else outer.accent2
+    val onTint = if (odd) outer.onAccent else outer.onAccent2
     BrutalBox(filled = filled, onClick = onClick) {
         val p = LocalPalette.current
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
+            if (number.startsWith("lang:")) {
+                LangMark(number.removePrefix("lang:"))
+            } else Box(
                 Modifier
                     .size(54.dp)
                     .background(if (filled) outer.surface else tint, RoundedCornerShape(12.dp))
                     .border(3.dp, outer.fg, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                BText(number, 22.sp, FontWeight.Black, color = if (filled) outer.fg else onTint)
+                val icon = when (number) {
+                    "learn" -> AppIcon.LEARN
+                    "compiler" -> AppIcon.COMPILER
+                    "quiz" -> AppIcon.QUIZ
+                    "cert" -> AppIcon.CERT
+                    "pen" -> AppIcon.PEN
+                    "cover" -> AppIcon.COVER
+                    "syllabus" -> AppIcon.SYLLABUS
+                    "check" -> AppIcon.CHECK
+                    "problem" -> AppIcon.PROBLEM
+                    else -> AppIcon.LESSON
+                }
+                LineIcon(icon, if (filled) outer.fg else onTint, 30.dp)
             }
             Spacer(Modifier.width(14.dp))
             Column {
@@ -75,24 +91,24 @@ fun CodeHome(go: (Nav) -> Unit) {
             StatBox("STREAK", "${AppState.streak}D", Modifier.weight(1f))
             StatBox("CERTS", "${AppState.certs.size}", Modifier.weight(1f))
         }
-        MenuTile("01", "LEARN", "Python  Java  JavaScript  HTML  Rust  Kotlin") { go(Nav.LearnMenu) }
-        MenuTile("02", "COMPILER", "Terminal for 11 languages") { go(Nav.Compiler) }
+        MenuTile("learn", "LEARN", "Python  Java  JavaScript  HTML  Rust  Kotlin") { go(Nav.LearnMenu) }
+        MenuTile("compiler", "COMPILER", "Terminal for 11 languages") { go(Nav.Compiler) }
         val done = AppState.dailyDoneToday()
         MenuTile(
-            "03", "DAILY QUIZ",
+            "quiz", "DAILY QUIZ",
             if (done) "[X] DONE TODAY" else "[ ] NOT DONE. +5 PTS PER ANSWER",
             filled = !done
         ) { go(Nav.Daily) }
-        MenuTile("04", "CERTIFICATES", "${AppState.certs.size} earned") { go(Nav.Certificates) }
+        MenuTile("cert", "CERTIFICATES", "${AppState.certs.size} earned") { go(Nav.Certificates) }
     }
 }
 
 @Composable
 fun StudentHome(go: (Nav) -> Unit) {
     ScreenFrame("STUDENT", null, profile = true) {
-        MenuTile("01", "HANDWRITING", "Assignments in human handwriting") { go(Nav.Handwriting) }
-        MenuTile("02", "COVER PAGE", "Cover page with your institution logo") { go(Nav.CoverPage) }
-        MenuTile("03", "MY SYLLABUS", "Pick only your course topics. Easy lessons + certificate") { go(Nav.Syllabus) }
+        MenuTile("pen", "HANDWRITING", "Assignments in human handwriting") { go(Nav.Handwriting) }
+        MenuTile("cover", "COVER PAGE", "Cover page with your institution logo") { go(Nav.CoverPage) }
+        MenuTile("syllabus", "MY SYLLABUS", "Pick only your course topics. Easy lessons + certificate") { go(Nav.Syllabus) }
     }
 }
 
@@ -102,7 +118,7 @@ fun LearnMenuScreen(go: (Nav) -> Unit, back: () -> Unit) {
         BText("PICK A LANGUAGE.", 14.sp, FontWeight.Black)
         Courses.all.forEachIndexed { i, c ->
             val pts = AppState.pointsOf(c.id)
-            MenuTile("0${i + 1}", c.name.uppercase(), "${LEVEL_NAMES[levelIndex(pts)]}  |  $pts PTS") {
+            MenuTile("lang:${c.id}", c.name.uppercase(), "${LEVEL_NAMES[levelIndex(pts)]}  |  $pts PTS") {
                 go(Nav.CourseHub(c.id))
             }
         }
@@ -151,7 +167,7 @@ fun LessonsScreen(id: String, go: (Nav) -> Unit, back: () -> Unit) {
     ScreenFrame("${c.name} LESSONS", back) {
         c.lessons.forEachIndexed { i, lesson ->
             val done = AppState.lessonDone(id, i)
-            MenuTile("0${i + 1}", lesson.title.uppercase(), if (done) "[X] COMPLETE" else "[ ] NOT STARTED") {
+            MenuTile(if (done) "check" else "lesson", lesson.title.uppercase(), if (done) "[X] COMPLETE" else "[ ] NOT STARTED") {
                 go(Nav.LessonView(id, i))
             }
         }
@@ -162,23 +178,56 @@ fun LessonsScreen(id: String, go: (Nav) -> Unit, back: () -> Unit) {
 fun LessonViewScreen(id: String, li: Int, go: (Nav) -> Unit, back: () -> Unit) {
     val c = Courses.byId(id)
     val lesson = c.lessons[li]
+    val pages = remember(id, li) { LessonPages.of(id, lesson) }
+    var page by rememberSaveable(id, li) { mutableIntStateOf(0) }
+    if (page > pages.lastIndex) page = pages.lastIndex
+    val bn = AppState.lang == "bn"
+    val cur = pages[page]
+    val last = page == pages.lastIndex
     ScreenFrame(lesson.title, back) {
-        BText("TOPIC ${li + 1} OF ${c.lessons.size}", 12.sp)
-        if (lesson.simple.isNotEmpty()) {
-            BrutalBox(filled = true) {
-                BText("IN PLAIN WORDS", 11.sp, FontWeight.Black)
-                BText(lesson.simple, 15.sp, FontWeight.Normal, lineHeight = 22.sp)
+        BText(
+            if (bn) "টপিক ${li + 1} / ${c.lessons.size}   |   পৃষ্ঠা ${page + 1} / ${pages.size}"
+            else "TOPIC ${li + 1} OF ${c.lessons.size}   |   PAGE ${page + 1} OF ${pages.size}",
+            12.sp
+        )
+        PageDots(pages.size, page)
+        val title = if (bn && cur.titleBn.isNotBlank()) cur.titleBn else cur.title
+        val text = if (bn && cur.textBn.isNotBlank()) cur.textBn else cur.text
+        BrutalBox(filled = page == 0) {
+            BText(title, 18.sp, FontWeight.Black)
+        }
+        BText(text, 15.sp, FontWeight.Normal, lineHeight = 24.sp)
+        if (cur.code.isNotBlank()) CodeBlock(cur.code)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BrutalButton("PREVIOUS", Modifier.weight(1f), filled = false, enabled = page > 0, size = 13.sp) { page -= 1 }
+            if (!last) {
+                BrutalButton("NEXT", Modifier.weight(1f), size = 13.sp) { page += 1 }
             }
         }
-        BText(lesson.body, 15.sp, FontWeight.Normal, lineHeight = 22.sp)
-        CodeBlock(lesson.code)
-        BrutalButton("MARK COMPLETE") {
-            AppState.markLessonDone(id, li)
-            back()
+        if (last) {
+            BrutalButton("MARK COMPLETE") {
+                AppState.markLessonDone(id, li)
+                back()
+            }
+            BrutalButton("COMPLETE + TRY PROBLEMS", filled = false) {
+                AppState.markLessonDone(id, li)
+                go(Nav.Practice(id, li))
+            }
         }
-        BrutalButton("COMPLETE + TRY PROBLEMS", filled = false) {
-            AppState.markLessonDone(id, li)
-            go(Nav.Practice(id, li))
+    }
+}
+
+@Composable
+private fun PageDots(total: Int, current: Int) {
+    val p = LocalPalette.current
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (i in 0 until total) {
+            Box(
+                Modifier
+                    .size(if (i == current) 14.dp else 10.dp)
+                    .background(if (i <= current) p.accent else p.surface, androidx.compose.foundation.shape.CircleShape)
+                    .border(2.dp, p.fg, androidx.compose.foundation.shape.CircleShape)
+            )
         }
     }
 }
@@ -190,7 +239,7 @@ fun ProblemsScreen(id: String, go: (Nav) -> Unit, back: () -> Unit) {
         c.lessons.forEachIndexed { i, lesson ->
             val solved = AppState.solvedCount(id, i)
             MenuTile(
-                "0${i + 1}", lesson.title.uppercase(),
+                "problem", lesson.title.uppercase(),
                 "${AppState.attemptedCount(id, i)}/${lesson.problems.size} ANSWERED  |  $solved CORRECT  |  ${lesson.points} PTS EACH"
             ) { go(Nav.Practice(id, i)) }
         }

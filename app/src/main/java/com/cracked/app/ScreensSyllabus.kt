@@ -40,11 +40,17 @@ fun SyllabusScreen(go: (Nav) -> Unit, back: () -> Unit) {
                 val done = c.lessons.indices.count { AppState.lessonDone(id, it) }
                 val cert = AppState.certs.any { it.courseId == id }
                 BrutalBox(onClick = { go(Nav.CourseHub(id)) }) {
-                    BText(c.name.uppercase(), 16.sp, FontWeight.Black)
-                    BText(
-                        "$done/${c.lessons.size} TOPICS DONE  |  " + (if (cert) "CERTIFICATE EARNED" else "EXAM NOT PASSED"),
-                        12.sp, FontWeight.Normal
-                    )
+                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        LangMark(id, 48.dp)
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                        androidx.compose.foundation.layout.Column {
+                            BText(c.name.uppercase(), 16.sp, FontWeight.Black)
+                            BText(
+                                "$done/${c.lessons.size} TOPICS DONE  |  " + (if (cert) "CERTIFICATE EARNED" else "EXAM NOT PASSED"),
+                                12.sp, FontWeight.Normal
+                            )
+                        }
+                    }
                 }
                 BrutalButton("REMOVE THIS SYLLABUS", filled = false) { AppState.removeSyllabus(id) }
             }

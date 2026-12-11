@@ -10,7 +10,13 @@ object Tr {
 
     fun t(s: String): String {
         if (AppState.lang != "bn" || s.isEmpty()) return s
-        return BN[s.trim().lowercase()] ?: s
+        val key = s.trim().lowercase()
+        BN[key]?.let { return it }
+        BN_EXTRA[key]?.let { return it }
+        for ((rule, template) in BN_RULES) {
+            if (rule.matches(s.trim())) return rule.replace(s.trim(), template)
+        }
+        return s
     }
 
     private val BN: Map<String, String> = mapOf(
