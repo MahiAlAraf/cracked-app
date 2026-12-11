@@ -23,6 +23,8 @@ object Courses {
         javascriptCourse().copy(exam = javascriptExam()),
         htmlCourse().copy(exam = htmlExam()),
         rustCourse().copy(exam = rustExam()),
+        cCourse().copy(exam = cExam()),
+        cppCourse().copy(exam = cppExam()),
         kotlinCourse().copy(exam = kotlinExam())
     )
 

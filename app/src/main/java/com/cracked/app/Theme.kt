@@ -421,6 +421,36 @@ fun SectionLabel(text: String) {
     }
 }
 
+/**
+ * Title of a group of settings (for example Language or Font). It is a plain heading with an accent
+ * marker and a rule, so it looks different from the boxed option buttons under it.
+ */
+@Composable
+fun SettingTitle(text: String) {
+    val p = LocalPalette.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(width = 6.dp, height = 20.dp)
+                .background(p.accent, RoundedCornerShape(3.dp))
+        )
+        Spacer(Modifier.width(10.dp))
+        BText(text.uppercase(), 15.sp, FontWeight.Black)
+        Spacer(Modifier.width(12.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(2.dp)
+                .background(p.fg.copy(alpha = 0.25f))
+        )
+    }
+}
+
 /** Profile picture (rounded square, bordered). Falls back to the first letter of the name. */
 @Composable
 fun Avatar(size: Dp) {

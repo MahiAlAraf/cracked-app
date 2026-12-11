@@ -106,7 +106,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
 
         when (section) {
             "profile" -> {
-                SectionLabel("profile picture")
+                SettingTitle("profile picture")
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Avatar(84.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
@@ -114,7 +114,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                     }
                 }
 
-                SectionLabel("details")
+                SettingTitle("details")
                 BrutalField(name, { name = it }, label = "name", singleLine = true)
                 BrutalField(email, { email = it }, label = "email", singleLine = true)
                 if (email.isNotBlank() && !isValidEmail(email)) BText(EMAIL_ERROR, 12.sp, FontWeight.Bold)
@@ -136,7 +136,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
             }
 
             "custom" -> {
-                SectionLabel("language")
+                SettingTitle("language")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("English", AppState.lang == "en") {
                         AppState.lang = "en"
@@ -149,7 +149,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                 }
                 Note("Bangla changes the menus, buttons and lessons. Code and certificates stay in English.")
 
-                SectionLabel("font")
+                SettingTitle("font")
                 Note("Pick the typeface of the whole app. Code and the terminal always stay monospace.")
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
@@ -164,7 +164,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                 }
                 BText("The quick brown fox jumps over the lazy dog 0123456789", 15.sp, FontWeight.Medium)
 
-                SectionLabel("click sound")
+                SettingTitle("click sound")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("On", AppState.soundOn) {
                         AppState.soundOn = true
@@ -190,7 +190,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                     }
                 }
 
-                SectionLabel("vibration")
+                SettingTitle("vibration")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("On", AppState.vibrateOn) {
                         AppState.vibrateOn = true
@@ -203,7 +203,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                 }
                 Note("Sound and vibration are separate. Turn on either one or both, and every tap in the app will use them.")
 
-                SectionLabel("colour theme")
+                SettingTitle("colour theme")
                 THEMES.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { t -> ThemeSwatch(t, t.id == AppState.themeId, Modifier.weight(1f)) }
@@ -212,7 +212,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
             }
 
             "ai" -> {
-                SectionLabel("ai service")
+                SettingTitle("ai service")
                 val providerName = AiProviders.byId(AppState.aiProvider).label
                 BText(
                     if (AppState.aiReady) "ACTIVE: $providerName" else "NOT SET UP",
@@ -223,7 +223,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
             }
 
             else -> {
-                SectionLabel("daily quiz alert")
+                SettingTitle("daily quiz alert")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("On", AppState.notifyOn) { applyNotify(true, hour) }
                     Chip("Off", !AppState.notifyOn) { applyNotify(false, hour) }
@@ -244,7 +244,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                     }
                 }
 
-                SectionLabel("compiler server")
+                SettingTitle("compiler server")
                 Note("Python and C run on your phone without internet. Other languages use this server.")
                 BrutalField(judge, { judge = it }, label = "judge0 url", singleLine = true)
                 BrutalButton("SAVE COMPILER SETTINGS") {
@@ -253,7 +253,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                     msg = "Saved."
                 }
 
-                SectionLabel("app updates")
+                SettingTitle("app updates")
                 val version = try {
                     ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?"
                 } catch (e: Exception) {
@@ -269,7 +269,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                 }
                 Note("Opens the releases page. Download the newest APK and install it over this one.")
 
-                SectionLabel("history")
+                SettingTitle("history")
                 Note("Deleting history erases progress, points, levels, streak and quiz records of this profile. Certificates are kept.")
                 if (!confirmDelete) {
                     BrutalButton("DELETE HISTORY", filled = false) { confirmDelete = true }

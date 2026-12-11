@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -177,6 +178,8 @@ private fun badgeFor(courseId: String): LangBadge {
         "javascript" -> LangBadge(AppIcon.BRACES, Color(0xFFF7DF1E), Color(0xFF1A1A1A))
         "html" -> LangBadge(AppIcon.TAGS, Color(0xFFE34F26), Color.White)
         "rust" -> LangBadge(AppIcon.GEAR, Color(0xFF8A3B12), Color(0xFFFFE0C2))
+        "c" -> LangBadge(AppIcon.TAGS, Color(0xFF00599C), Color.White)
+        "cpp" -> LangBadge(AppIcon.TAGS, Color(0xFF004482), Color.White)
         "kotlin" -> LangBadge(AppIcon.FACETS, Color(0xFF7F52FF), Color.White)
         else -> LangBadge(AppIcon.TAGS, Color(0xFF444444), Color.White)
     }
@@ -207,17 +210,28 @@ fun LangMark(courseId: String, size: Dp = 54.dp) {
     val b = badgeFor(courseId)
     val p = LocalPalette.current
     val logo = rememberLogoFile(courseId)
-    Box(
-        Modifier
-            .size(size)
-            .background(if (logo != null) Color.White else b.bg, RoundedCornerShape(12.dp))
-            .border(3.dp, p.fg, RoundedCornerShape(12.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        if (logo != null) {
-            androidx.compose.foundation.Image(logo, null, Modifier.size(size * 0.7f))
-        } else {
-            LineIcon(b.icon, b.fg, size * 0.58f)
+    val shape = RoundedCornerShape(12.dp)
+    // Neo-brutalist tile: thick border and a hard offset shadow, both taken from the active theme.
+    Box(Modifier.size(size + 5.dp)) {
+        Box(
+            Modifier
+                .padding(start = 5.dp, top = 5.dp)
+                .size(size)
+                .background(p.accent, shape)
+                .border(3.dp, p.fg, shape)
+        )
+        Box(
+            Modifier
+                .size(size)
+                .background(if (logo != null) Color.White else b.bg, shape)
+                .border(3.dp, p.fg, shape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (logo != null) {
+                androidx.compose.foundation.Image(logo, null, Modifier.size(size * 0.7f))
+            } else {
+                LineIcon(b.icon, b.fg, size * 0.58f)
+            }
         }
     }
 }
