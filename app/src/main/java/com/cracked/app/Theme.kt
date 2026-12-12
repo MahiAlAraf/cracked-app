@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
@@ -107,10 +109,14 @@ val LocalMono = compositionLocalOf { false }
 val BrutalShape = RoundedCornerShape(12.dp)
 
 @Composable
-fun CrackedTheme(themeId: String, content: @Composable () -> Unit) {
+fun CrackedTheme(themeId: String, styleId: String = "brutal", content: @Composable () -> Unit) {
     val t = themeById(themeId)
-    val palette = remember(themeId) { Palette(t.bg, t.fg, t.dim, t.surface, t.accent, t.accent2, t.onAccent, t.onAccent2) }
-    CompositionLocalProvider(LocalPalette provides palette) {
+    val palette = remember(themeId, styleId) {
+        if (styleId == "cyber") cyberPalette()
+        else Palette(t.bg, t.fg, t.dim, t.surface, t.accent, t.accent2, t.onAccent, t.onAccent2)
+    }
+    val style = remember(styleId) { styleById(styleId) }
+    CompositionLocalProvider(LocalPalette provides palette, LocalStyle provides style) {
         content()
     }
 }
@@ -204,6 +210,13 @@ fun BrutalBox(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalPalette.current
+    val st = LocalStyle.current
+    val shape = st.shape()
+    val reserve = when {
+        st.id == "maximal" -> shadow * 2
+        st.hard -> shadow
+        else -> 6.dp
+    }
     val faceTarget = color ?: if (filled) p.accent else p.surface
     val textOnFace = when {
         color != null && color == p.accent2 -> p.onAccent2
@@ -224,26 +237,36 @@ fun BrutalBox(
     var flash by remember { mutableStateOf(false) }
     val down = (pressed || flash) && onClick != null
     val shift by animateDpAsState(
-        if (down) shadow else 0.dp,
+        if (down && st.hard) shadow else 0.dp,
         spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
         label = "shift"
     )
     val scale by animateFloatAsState(if (down) 0.985f else 1f, label = "scale")
     val face by animateColorAsState(faceTarget, tween(180), label = "face")
 
-    Box(modifier = modifier.padding(end = shadow, bottom = shadow)) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .offset(shadow, shadow)
-                .background(p.fg, BrutalShape)
-        )
+    Box(modifier = modifier.padding(end = reserve, bottom = reserve)) {
+        if (st.id == "maximal") {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .offset(shadow * 2, shadow * 2)
+                    .background(p.accent2, shape)
+                    .border(3.dp, p.fg, shape)
+            )
+        }
+        if (st.hard) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .offset(shadow, shadow)
+                    .background(p.fg, shape)
+            )
+        }
         var layer = Modifier
             .offset(shift, shift)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .fillMaxWidth()
-            .background(face, BrutalShape)
-            .border(3.dp, p.fg, BrutalShape)
+            .styledSurface(st, p, face, shape)
         if (onClick != null) {
             // Even a very quick tap plays the full press-and-release animation before the action runs.
             layer = layer.clickable(interactionSource = source, indication = null) {
@@ -305,6 +328,7 @@ fun BrutalField(
 ) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
+    val st = LocalStyle.current
     Column(modifier) {
         if (label != null) {
             BText(label.uppercase(), 11.sp, FontWeight.Black)
@@ -326,8 +350,7 @@ fun BrutalField(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = minHeight)
-                .background(p.surface, BrutalShape)
-                .border(3.dp, p.fg, BrutalShape)
+                .styledSurface(st, p, p.surface, st.shape(0.85f), small = true)
                 .padding(12.dp),
             decorationBox = { inner ->
                 Box {
@@ -344,7 +367,8 @@ fun BrutalField(
 @Composable
 fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(10.dp)
+    val st = LocalStyle.current
+    val shape = st.shape(0.8f)
     val fill by animateColorAsState(if (selected) p.accent else p.surface, tween(160), label = "chipFill")
     val text by animateColorAsState(if (selected) p.onAccent else p.fg, tween(160), label = "chipText")
     val source = remember { MutableInteractionSource() }
@@ -353,8 +377,7 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .background(fill, shape)
-            .border(3.dp, p.fg, shape)
+            .styledSurface(st, p, fill, shape, small = true)
             .clickable(interactionSource = source, indication = null) {
                 onClick()
                 Feedback.click()
@@ -368,11 +391,11 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 fun CodeBlock(code: String) {
     val p = LocalPalette.current
+    val st = LocalStyle.current
     Box(
         Modifier
             .fillMaxWidth()
-            .background(p.fg.copy(alpha = 0.07f), BrutalShape)
-            .border(3.dp, p.fg, BrutalShape)
+            .styledSurface(st, p, lerp(p.bg, p.fg, 0.07f), st.shape(0.9f), small = true)
             .horizontalScroll(rememberScrollState())
             .padding(12.dp)
     ) {
@@ -385,14 +408,14 @@ fun CodeBlock(code: String) {
 @Composable
 fun BarMeter(fraction: Float) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(10.dp)
+    val st = LocalStyle.current
+    val shape = st.shape(0.8f)
     val animated by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(400), label = "bar")
     Box(
         Modifier
             .fillMaxWidth()
             .height(22.dp)
-            .background(p.surface, shape)
-            .border(3.dp, p.fg, shape)
+            .styledSurface(st, p, p.surface, shape, small = true)
             .clip(shape)
     ) {
         Box(
@@ -408,12 +431,12 @@ fun BarMeter(fraction: Float) {
 @Composable
 fun SectionLabel(text: String) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(8.dp)
+    val st = LocalStyle.current
+    val shape = st.shape(0.65f)
     Row {
         Box(
             Modifier
-                .background(p.accent2, shape)
-                .border(2.5.dp, p.fg, shape)
+                .styledSurface(st, p, p.accent2, shape, small = true)
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             BText(text.uppercase(), 12.sp, FontWeight.Black, color = p.onAccent2)
@@ -495,11 +518,40 @@ fun ScreenFrame(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalPalette.current
+    val st = LocalStyle.current
     Column(
         Modifier
             .fillMaxSize()
             .background(p.bg)
             .drawBehind {
+                if (st.id == "glass") {
+                    // Soft colour glows behind the frosted cards.
+                    val r1 = size.width * 0.9f
+                    drawCircle(
+                        Brush.radialGradient(listOf(p.accent.copy(alpha = 0.65f), Color.Transparent), Offset(size.width * 0.1f, size.height * 0.12f), r1),
+                        r1, Offset(size.width * 0.1f, size.height * 0.12f)
+                    )
+                    drawCircle(
+                        Brush.radialGradient(listOf(p.accent2.copy(alpha = 0.65f), Color.Transparent), Offset(size.width * 0.95f, size.height * 0.6f), r1),
+                        r1, Offset(size.width * 0.95f, size.height * 0.6f)
+                    )
+                    return@drawBehind
+                }
+                if (st.id == "cyber") {
+                    val g = 36.dp.toPx()
+                    var gx = 0f
+                    while (gx < size.width) {
+                        drawLine(p.accent.copy(alpha = 0.07f), Offset(gx, 0f), Offset(gx, size.height), 1f)
+                        gx += g
+                    }
+                    var gy = 0f
+                    while (gy < size.height) {
+                        drawLine(p.accent.copy(alpha = 0.07f), Offset(0f, gy), Offset(size.width, gy), 1f)
+                        gy += g
+                    }
+                    return@drawBehind
+                }
+                if (!st.hard) return@drawBehind
                 // Faint dot grid, like the sketchbook backgrounds in neo-brutalist kits.
                 val step = 26.dp.toPx()
                 val dots = ArrayList<Offset>()
@@ -546,7 +598,10 @@ fun ScreenFrame(
                 BText(title.uppercase(), 24.sp, FontWeight.Black, modifier = Modifier.weight(1f))
             }
         }
-        Box(Modifier.fillMaxWidth().height(3.dp).background(p.fg))
+        Box(
+            Modifier.fillMaxWidth().height(st.ruleHeight())
+                .background(if (st.id == "cyber") p.accent else if (st.hard) p.fg else p.fg.copy(alpha = 0.12f))
+        )
         var body = Modifier.weight(1f).fillMaxWidth()
         if (scroll) body = body.verticalScroll(rememberScrollState())
         Column(body.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -51,8 +51,9 @@ class MainActivity : ComponentActivity() {
             val themeId = if (signedInNow) AppState.themeId
             else if (chosenLogin.isNotEmpty()) chosenLogin
             else if (systemDark) "noir" else "paper"
-            val darkBackground = themeById(themeId).bg.luminance() < 0.5f
-            LaunchedEffect(themeId) {
+            val styleId = if (signedInNow) AppState.uiStyle else "brutal"
+            val darkBackground = styleId == "cyber" || themeById(themeId).bg.luminance() < 0.5f
+            LaunchedEffect(themeId, styleId) {
                 val transparent = android.graphics.Color.TRANSPARENT
                 if (darkBackground) {
                     this@MainActivity.enableEdgeToEdge(
@@ -66,7 +67,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
-            CrackedTheme(themeId) {
+            CrackedTheme(themeId, styleId) {
                 CrackedApp(openDailyRequest) { openDailyRequest = false }
             }
         }
@@ -98,6 +99,7 @@ sealed class Nav {
     data object Syllabus : Nav()
     data object Profile : Nav()
     data object SyllabusNew : Nav()
+    data object LayoutEditor : Nav()
 }
 
 private data class View(val nav: Nav, val tab: Int)
@@ -160,7 +162,7 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                         Nav.Root -> when (v.tab) {
                             0 -> CodeHome(go)
                             1 -> StudentHome(go)
-                            else -> SettingsScreen(null) { go(Nav.AiService) }
+                            else -> SettingsScreen(null, { go(Nav.AiService) }, { go(Nav.LayoutEditor) })
                         }
                         Nav.LearnMenu -> LearnMenuScreen(go, back)
                         is Nav.CourseHub -> CourseHubScreen(s.id, go, back)
@@ -174,11 +176,12 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                         Nav.Handwriting -> HandwritingScreen(go, back)
                         Nav.CoverPage -> CoverPageScreen(back)
                         Nav.Certificates -> CertificatesScreen(back)
-                        Nav.Settings -> SettingsScreen(back) { go(Nav.AiService) }
+                        Nav.Settings -> SettingsScreen(back, { go(Nav.AiService) }, { go(Nav.LayoutEditor) })
                         Nav.AiService -> AiServiceScreen(back)
                         Nav.Syllabus -> SyllabusScreen(go, back)
                         Nav.Profile -> ProfileScreen(back)
                         Nav.SyllabusNew -> SyllabusBuilderScreen(go, back)
+                        Nav.LayoutEditor -> LayoutEditorScreen(back)
                     }
                     }
                 }

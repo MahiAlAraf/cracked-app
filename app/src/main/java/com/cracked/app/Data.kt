@@ -73,6 +73,10 @@ object AppState {
     /** Id of the signed-in local profile. Each profile has its own preferences file. */
     var profileId by mutableStateOf("")
     var fontId by mutableStateOf("poppins")
+    /** Visual design style (see UiStyles.kt). Saved per profile. */
+    var uiStyle by mutableStateOf("brutal")
+    /** Custom page layout (see Layout.kt). Saved per profile. Empty means the default layout. */
+    var layoutSpec by mutableStateOf("")
 
     var name by mutableStateOf("")
     var email by mutableStateOf("")
@@ -116,6 +120,8 @@ object AppState {
     fun unload() {
         prefs = null
         profileId = ""
+        uiStyle = "brutal"
+        layoutSpec = ""
         name = ""
         email = ""
         extras.clear()
@@ -137,6 +143,8 @@ object AppState {
         prefs = p
         profileId = id
         fontId = p.getString("fontId", "poppins") ?: "poppins"
+        uiStyle = p.getString("uiStyle", "brutal") ?: "brutal"
+        layoutSpec = p.getString("layoutSpec", "") ?: ""
         name = p.getString("name", "") ?: ""
         email = p.getString("email", "") ?: ""
         themeId = p.getString("theme", null) ?: (if (p.contains("dark") && p.getBoolean("dark", false)) "noir" else "paper")
@@ -211,6 +219,8 @@ object AppState {
         e.putString("avatarPath", avatarPath)
         e.putString("lang", lang)
         e.putString("fontId", fontId)
+        e.putString("uiStyle", uiStyle)
+        e.putString("layoutSpec", layoutSpec)
         e.putBoolean("soundOn", soundOn)
         e.putInt("soundId", soundId)
         e.putBoolean("vibrateOn", vibrateOn)

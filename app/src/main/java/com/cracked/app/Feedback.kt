@@ -50,7 +50,7 @@ object Feedback {
             1 -> 0.08
             2 -> 0.10
             3 -> 0.30
-            else -> 0.12
+            else -> 0.20
         }
         val n = (seconds * RATE).toInt()
         val out = ShortArray(n)
@@ -74,10 +74,18 @@ object Feedback {
                 }
                 // Bell: a note with a bright overtone that rings out.
                 3 -> (sin(2 * PI * 1318 * t) + 0.5 * sin(2 * PI * 2637 * t)) / 1.5 * exp(-t * 14)
-                // Thud: low and soft.
-                else -> sin(2 * PI * 110 * t) * exp(-t * 30)
+                // Thud: a dull knock. The pitch falls from 240 Hz to about 90 Hz, and a quieter
+                // second tone plus a tiny click at the start make it audible on small phone speakers
+                // (the old 110 Hz tone faded out too fast and was inaudible on most phones).
+                else -> {
+                    val f = 90 + 150 * exp(-t * 25)
+                    phase += 2 * PI * f / RATE
+                    val body = sin(phase) + 0.45 * sin(2 * phase)
+                    val click = if (t < 0.004) 0.6 else 0.0
+                    (body * exp(-t * 16) + click) / 1.5
+                }
             }
-            out[i] = (v * 0.6 * Short.MAX_VALUE).toInt().toShort()
+            out[i] = (v * (if (kind == 4) 0.95 else 0.6) * Short.MAX_VALUE).toInt().coerceIn(-32767, 32767).toShort()
         }
         return out
     }
@@ -109,8 +117,10 @@ object Feedback {
     }
 
     fun play(sound: Int) {
+        if (pool == null) ctx?.let { init(it) }
         val sp = pool ?: return
         val id = ids.getOrNull(sound) ?: return
+        if (id == 0) return
         sp.play(id, 1f, 1f, 1, 0, 1f)
     }
 

@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -69,8 +71,32 @@ private fun ThemeSwatch(t: ThemeDef, selected: Boolean, modifier: Modifier) {
     }
 }
 
+/** A tappable sample of one UI style, drawn in that style. */
 @Composable
-fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
+private fun StyleCard(def: StyleDef, selected: Boolean, onPick: () -> Unit) {
+    val outer = LocalPalette.current
+    val pal = if (def.id == "cyber") cyberPalette() else outer
+    CompositionLocalProvider(LocalStyle provides def, LocalPalette provides pal) {
+        var backdrop = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        backdrop = if (def.id == "glass") {
+            backdrop.background(Brush.linearGradient(listOf(pal.accent, pal.accent2)))
+        } else {
+            backdrop.background(pal.bg)
+        }
+        Box(backdrop.padding(12.dp)) {
+            BrutalBox(filled = selected, onClick = onPick) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BText(def.label.uppercase(), 15.sp, FontWeight.Black, modifier = Modifier.weight(1f))
+                    if (selected) BText("SELECTED", 11.sp, FontWeight.Black)
+                }
+                BText(def.blurb, 12.sp, FontWeight.Normal, color = LocalPalette.current.dim)
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit, openLayout: () -> Unit) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(AppState.name) }
     var email by remember { mutableStateOf(AppState.email) }
@@ -209,6 +235,19 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                         row.forEach { t -> ThemeSwatch(t, t.id == AppState.themeId, Modifier.weight(1f)) }
                     }
                 }
+                SettingTitle("ui style")
+                Note("Changes how cards, buttons and fields look: borders, shadows, depth and corners. Your colour theme stays. Each profile keeps its own style. Cyberpunk always uses its own dark neon colours.")
+                UI_STYLES.forEach { def ->
+                    StyleCard(def, AppState.uiStyle == def.id) {
+                        AppState.uiStyle = def.id
+                        AppState.saveSettings()
+                    }
+                }
+
+                SettingTitle("advanced customization")
+                Note("Move, enlarge, shrink or hide the cards on the Code and Student pages. Saved for this profile only.")
+                BrutalButton("OPEN LAYOUT EDITOR", filled = false) { openLayout() }
+
                 SettingTitle("Use as Login Theme")
                 val isLoginTheme = Accounts.loginTheme.value == AppState.themeId
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
