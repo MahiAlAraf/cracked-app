@@ -3,6 +3,12 @@ package com.cracked.app
 /** More Bangla labels. Keys are lower-case. Used together with the main table in Lang.kt. */
 internal val BN_EXTRA: Map<String, String> = mapOf(
     "stop" to "থামান",
+    "edit layout" to "লেআউট সম্পাদনা",
+    "done" to "সম্পন্ন",
+    "reset" to "রিসেট",
+    "hidden tiles" to "লুকানো টাইল",
+    "drop a tile here" to "এখানে টাইল রাখুন",
+    "open advanced customization" to "উন্নত কাস্টমাইজেশন খুলুন",
     "ui style" to "ইউআই স্টাইল",
     "advanced customization" to "উন্নত কাস্টমাইজেশন",
     "open layout editor" to "লেআউট এডিটর খুলুন",

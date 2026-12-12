@@ -207,6 +207,7 @@ fun BrutalBox(
     onClick: (() -> Unit)? = null,
     color: Color? = null,
     pad: Dp = 14.dp,
+    fill: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalPalette.current
@@ -265,7 +266,7 @@ fun BrutalBox(
         var layer = Modifier
             .offset(shift, shift)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .fillMaxWidth()
+            .then(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
             .styledSurface(st, p, face, shape)
         if (onClick != null) {
             // Even a very quick tap plays the full press-and-release animation before the action runs.

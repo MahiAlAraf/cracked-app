@@ -35,22 +35,26 @@ fun OnboardingScreen() {
 }
 
 @Composable
-internal fun StatBox(label: String, value: String, modifier: Modifier, scale: Float = 1f) {
-    BrutalBox(modifier = modifier, color = LocalPalette.current.accent2, pad = 14.dp * scale) {
+internal fun StatBox(label: String, value: String, modifier: Modifier, scale: Float = 1f, fill: Boolean = false) {
+    BrutalBox(modifier = modifier, color = LocalPalette.current.accent2, pad = 14.dp * scale, fill = fill) {
         BText(label, 11.sp * scale, FontWeight.Bold)
         BText(value, 24.sp * scale, FontWeight.Black)
     }
 }
 
-/** A menu card. [scale] makes the whole card bigger or smaller. [compact] stacks the icon above the text for half-width cards. */
+/**
+ * A menu card. With [fixed] the card fills the grid cell it is given, and its content depends on the
+ * size: [cols] x [rows] is 1x1 (icon and title), 2x1 (the classic wide card), 1x2 or 2x2 (bigger).
+ */
 @Composable
-private fun MenuTile(
+internal fun MenuTile(
     number: String,
     title: String,
     subtitle: String,
     filled: Boolean = false,
-    scale: Float = 1f,
-    compact: Boolean = false,
+    cols: Int = 2,
+    rows: Int = 1,
+    fixed: Boolean = false,
     onClick: () -> Unit
 ) {
     val outer = LocalPalette.current
@@ -58,15 +62,24 @@ private fun MenuTile(
     val odd = (number.filter { it.isDigit() }.toIntOrNull() ?: 0) % 2 == 1
     val tint = if (odd) outer.accent else outer.accent2
     val onTint = if (odd) outer.onAccent else outer.onAccent2
-    BrutalBox(filled = filled, onClick = onClick, pad = 14.dp * scale) {
+    val wide = !fixed || (cols == 2 && rows == 1)
+    val small = fixed && cols == 1 && rows == 1
+    val huge = fixed && cols == 2 && rows == 2
+    BrutalBox(
+        modifier = if (fixed) Modifier.fillMaxSize() else Modifier,
+        filled = filled,
+        onClick = onClick,
+        pad = if (small) 10.dp else 14.dp,
+        fill = fixed
+    ) {
         val p = LocalPalette.current
         @Composable
-        fun mark() {
+        fun mark(box: androidx.compose.ui.unit.Dp, ic: androidx.compose.ui.unit.Dp) {
             if (number.startsWith("lang:")) {
                 LangMark(number.removePrefix("lang:"))
             } else Box(
                 Modifier
-                    .size(54.dp * scale)
+                    .size(box)
                     .styledSurface(st, outer, if (filled) outer.surface else tint, st.shape(0.9f), small = true),
                 contentAlignment = Alignment.Center
             ) {
@@ -82,67 +95,108 @@ private fun MenuTile(
                     "problem" -> AppIcon.PROBLEM
                     else -> AppIcon.LESSON
                 }
-                LineIcon(icon, if (filled) outer.fg else onTint, 30.dp * scale)
+                LineIcon(icon, if (filled) outer.fg else onTint, ic)
             }
         }
-        if (compact) {
-            Column {
-                mark()
-                Spacer(Modifier.height(8.dp * scale))
-                BText(title, 16.sp * scale, FontWeight.Black)
-                BText(subtitle, 11.sp * scale, FontWeight.Normal, color = p.dim)
-            }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                mark()
-                Spacer(Modifier.width(14.dp * scale))
+        if (wide) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = if (fixed) Modifier.fillMaxHeight() else Modifier) {
+                mark(54.dp, 30.dp)
+                Spacer(Modifier.width(14.dp))
                 Column {
-                    BText(title, 18.sp * scale, FontWeight.Black)
-                    BText(subtitle, 12.sp * scale, FontWeight.Normal, color = p.dim)
+                    BText(title, 18.sp, FontWeight.Black)
+                    BText(subtitle, 12.sp, FontWeight.Normal, color = p.dim)
                 }
             }
+        } else if (small) {
+            Column {
+                mark(36.dp, 22.dp)
+                Spacer(Modifier.height(6.dp))
+                BText(title, 14.sp, FontWeight.Black)
+            }
+        } else if (huge) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                mark(80.dp, 46.dp)
+                Spacer(Modifier.height(12.dp))
+                BText(title, 24.sp, FontWeight.Black)
+                BText(subtitle, 13.sp, FontWeight.Normal, color = p.dim)
+            }
+        } else {
+            Column {
+                mark(54.dp, 30.dp)
+                Spacer(Modifier.height(10.dp))
+                BText(title, 16.sp, FontWeight.Black)
+                BText(subtitle, 11.sp, FontWeight.Normal, color = p.dim)
+            }
         }
+    }
+}
+
+/** The points / streak / certificates tile, in each of its four sizes. */
+@Composable
+private fun StatsTile(cols: Int, rows: Int) {
+    val acc2 = LocalPalette.current.accent2
+    val pts = "${AppState.totalPoints()}"
+    val streak = "${AppState.streak}D"
+    val certs = "${AppState.certs.size}"
+    if (cols == 2) {
+        val big = if (rows == 2) 1.5f else 1f
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatBox("POINTS", pts, Modifier.weight(1f).fillMaxHeight(), big, fill = true)
+            StatBox("STREAK", streak, Modifier.weight(1f).fillMaxHeight(), big, fill = true)
+            StatBox("CERTS", certs, Modifier.weight(1f).fillMaxHeight(), big, fill = true)
+        }
+    } else {
+        BrutalBox(Modifier.fillMaxSize(), color = acc2, fill = true) {
+            BText("POINTS", 11.sp, FontWeight.Bold)
+            BText(pts, 24.sp, FontWeight.Black)
+            if (rows == 2) {
+                Spacer(Modifier.height(8.dp))
+                BText("STREAK", 11.sp, FontWeight.Bold)
+                BText(streak, 24.sp, FontWeight.Black)
+                Spacer(Modifier.height(8.dp))
+                BText("CERTS", 11.sp, FontWeight.Bold)
+                BText(certs, 24.sp, FontWeight.Black)
+            } else {
+                BText("STREAK $streak", 11.sp, FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** One tile of the CODE or STUDENT page. [cols] x [rows] is its size in the layout grid. */
+@Composable
+internal fun HomeTile(key: String, cols: Int, rows: Int, go: (Nav) -> Unit) {
+    when (key) {
+        "stats" -> StatsTile(cols, rows)
+        "learn" -> MenuTile("learn", "LEARN", "Python  Java  JavaScript  HTML  Rust  Kotlin", cols = cols, rows = rows, fixed = true) { go(Nav.LearnMenu) }
+        "compiler" -> MenuTile("compiler", "COMPILER", "Terminal for 11 languages", cols = cols, rows = rows, fixed = true) { go(Nav.Compiler) }
+        "quiz" -> {
+            val done = AppState.dailyDoneToday()
+            MenuTile(
+                "quiz", "DAILY QUIZ",
+                if (done) "[X] DONE TODAY" else "[ ] NOT DONE. +5 PTS PER ANSWER",
+                filled = !done, cols = cols, rows = rows, fixed = true
+            ) { go(Nav.Daily) }
+        }
+        "cert" -> MenuTile("cert", "CERTIFICATES", "${AppState.certs.size} earned", cols = cols, rows = rows, fixed = true) { go(Nav.Certificates) }
+        "pen" -> MenuTile("pen", "HANDWRITING", "Assignments in human handwriting", cols = cols, rows = rows, fixed = true) { go(Nav.Handwriting) }
+        "cover" -> MenuTile("cover", "COVER PAGE", "Cover page with your institution logo", cols = cols, rows = rows, fixed = true) { go(Nav.CoverPage) }
+        "syllabus" -> MenuTile("syllabus", "MY SYLLABUS", "Pick only your course topics. Easy lessons + certificate", cols = cols, rows = rows, fixed = true) { go(Nav.Syllabus) }
+        else -> {}
     }
 }
 
 @Composable
 fun CodeHome(go: (Nav) -> Unit) {
     ScreenFrame("CODE", null, profile = true) {
-        PageItems("code") { key, s, compact ->
-            when (key) {
-                "stats" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatBox("POINTS", "${AppState.totalPoints()}", Modifier.weight(1f), s)
-                    StatBox("STREAK", "${AppState.streak}D", Modifier.weight(1f), s)
-                    StatBox("CERTS", "${AppState.certs.size}", Modifier.weight(1f), s)
-                }
-                "learn" -> MenuTile("learn", "LEARN", "Python  Java  JavaScript  HTML  Rust  Kotlin", scale = s, compact = compact) { go(Nav.LearnMenu) }
-                "compiler" -> MenuTile("compiler", "COMPILER", "Terminal for 11 languages", scale = s, compact = compact) { go(Nav.Compiler) }
-                "quiz" -> {
-                    val done = AppState.dailyDoneToday()
-                    MenuTile(
-                        "quiz", "DAILY QUIZ",
-                        if (done) "[X] DONE TODAY" else "[ ] NOT DONE. +5 PTS PER ANSWER",
-                        filled = !done, scale = s, compact = compact
-                    ) { go(Nav.Daily) }
-                }
-                "cert" -> MenuTile("cert", "CERTIFICATES", "${AppState.certs.size} earned", scale = s, compact = compact) { go(Nav.Certificates) }
-                else -> {}
-            }
-        }
+        PageGrid("code") { key, cols, rows -> HomeTile(key, cols, rows, go) }
     }
 }
 
 @Composable
 fun StudentHome(go: (Nav) -> Unit) {
     ScreenFrame("STUDENT", null, profile = true) {
-        PageItems("student") { key, s, compact ->
-            when (key) {
-                "pen" -> MenuTile("pen", "HANDWRITING", "Assignments in human handwriting", scale = s, compact = compact) { go(Nav.Handwriting) }
-                "cover" -> MenuTile("cover", "COVER PAGE", "Cover page with your institution logo", scale = s, compact = compact) { go(Nav.CoverPage) }
-                "syllabus" -> MenuTile("syllabus", "MY SYLLABUS", "Pick only your course topics. Easy lessons + certificate", scale = s, compact = compact) { go(Nav.Syllabus) }
-                else -> {}
-            }
-        }
+        PageGrid("student") { key, cols, rows -> HomeTile(key, cols, rows, go) }
     }
 }
 

@@ -100,6 +100,7 @@ sealed class Nav {
     data object Profile : Nav()
     data object SyllabusNew : Nav()
     data object LayoutEditor : Nav()
+    data object UiStyle : Nav()
 }
 
 private data class View(val nav: Nav, val tab: Int)
@@ -162,7 +163,7 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                         Nav.Root -> when (v.tab) {
                             0 -> CodeHome(go)
                             1 -> StudentHome(go)
-                            else -> SettingsScreen(null, { go(Nav.AiService) }, { go(Nav.LayoutEditor) })
+                            else -> SettingsScreen(null, { go(Nav.AiService) }, { go(Nav.LayoutEditor) }, { go(Nav.UiStyle) })
                         }
                         Nav.LearnMenu -> LearnMenuScreen(go, back)
                         is Nav.CourseHub -> CourseHubScreen(s.id, go, back)
@@ -176,12 +177,13 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                         Nav.Handwriting -> HandwritingScreen(go, back)
                         Nav.CoverPage -> CoverPageScreen(back)
                         Nav.Certificates -> CertificatesScreen(back)
-                        Nav.Settings -> SettingsScreen(back, { go(Nav.AiService) }, { go(Nav.LayoutEditor) })
+                        Nav.Settings -> SettingsScreen(back, { go(Nav.AiService) }, { go(Nav.LayoutEditor) }, { go(Nav.UiStyle) })
                         Nav.AiService -> AiServiceScreen(back)
                         Nav.Syllabus -> SyllabusScreen(go, back)
                         Nav.Profile -> ProfileScreen(back)
                         Nav.SyllabusNew -> SyllabusBuilderScreen(go, back)
                         Nav.LayoutEditor -> LayoutEditorScreen(back)
+                        Nav.UiStyle -> UiStyleScreen(back)
                     }
                     }
                 }
