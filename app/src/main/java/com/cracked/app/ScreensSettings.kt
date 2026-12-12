@@ -251,21 +251,8 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                     }
                 }
 
-                SettingTitle("advanced compiling")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("On", AppState.advancedCompile) {
-                        AppState.advancedCompile = true
-                        AppState.saveSettings()
-                    }
-                    Chip("Off", !AppState.advancedCompile) {
-                        AppState.advancedCompile = false
-                        AppState.saveSettings()
-                    }
-                }
-                Note("Off: Python, C and Java run on your phone without internet. JavaScript and HTML always run on the phone. On: every language, including Python, C and Java, runs on the online compiler. Languages without an offline engine always run online.")
-
                 SettingTitle("compiler server")
-                Note("Python and C run on your phone without internet. Other languages use this server.")
+                Note("Python, C and Java run on your phone without internet. Other languages use this server. The Advanced Compiling switch is on the Compiler screen.")
                 BrutalField(judge, { judge = it }, label = "judge0 url", singleLine = true)
                 BrutalButton("SAVE COMPILER SETTINGS") {
                     AppState.judgeUrl = judge.trim().ifEmpty { "https://ce.judge0.com" }

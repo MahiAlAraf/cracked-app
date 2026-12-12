@@ -258,6 +258,17 @@ fun CompilerScreen(back: () -> Unit) {
             label = "code | ${lang.label}", minHeight = 220.dp, mono = true
         )
         if (!lang.web) {
+            SettingTitle("Advanced compiling")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Off: on phone", !AppState.advancedCompile) {
+                    AppState.advancedCompile = false
+                    AppState.saveSettings()
+                }
+                Chip("On: online", AppState.advancedCompile) {
+                    AppState.advancedCompile = true
+                    AppState.saveSettings()
+                }
+            }
             val mode = when {
                 AppState.advancedCompile -> "Advanced compiling is ON: runs online."
                 Offline.supports(lang.id, ctx) -> "Runs offline on your phone."

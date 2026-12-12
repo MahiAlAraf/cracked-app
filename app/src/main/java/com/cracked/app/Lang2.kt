@@ -3,6 +3,8 @@ package com.cracked.app
 /** More Bangla labels. Keys are lower-case. Used together with the main table in Lang.kt. */
 internal val BN_EXTRA: Map<String, String> = mapOf(
     "stop" to "থামান",
+    "off: on phone" to "বন্ধ: ফোনে",
+    "on: online" to "চালু: অনলাইনে",
     "use as login theme" to "লগইন থিম হিসেবে ব্যবহার করুন",
     "advanced compiling" to "অ্যাডভান্সড কম্পাইলিং",
     "advanced compiling is on: runs online." to "অ্যাডভান্সড কম্পাইলিং চালু: অনলাইনে চলবে।",
