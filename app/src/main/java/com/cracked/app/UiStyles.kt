@@ -168,10 +168,89 @@ fun Modifier.styledSurface(
     }
 }
 
-/** Height of the line under screen titles. */
+/** Height of the line under screen titles and above the dock. */
 fun StyleDef.ruleHeight(): Dp = when (id) {
     "brutal", "maximal" -> 3.dp
     "cyber" -> 2.dp
     "minimal" -> 1.dp
-    else -> 1.dp
+    else -> 0.dp
+}
+
+fun StyleDef.ruleColor(p: Palette): Color = when (id) {
+    "cyber" -> p.accent
+    "brutal", "maximal" -> p.fg
+    else -> p.fg.copy(alpha = 0.18f)
+}
+
+/**
+ * Background of a full-width bar: the screen header ([top] = true) or the bottom dock.
+ * Brutalist styles keep the plain look with a heavy rule. Other styles get their own surface,
+ * depth, glass, glow or elevation, with rounded inner corners where the style uses them.
+ */
+fun Modifier.styledBar(st: StyleDef, p: Palette, top: Boolean): Modifier {
+    val r = when (st.id) {
+        "clay" -> 26.dp
+        "bento" -> 22.dp
+        "glass" -> 20.dp
+        "neu" -> 20.dp
+        else -> 0.dp
+    }
+    val shape: Shape = if (top) {
+        RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = r, bottomEnd = r)
+    } else {
+        RoundedCornerShape(topStart = r, topEnd = r, bottomStart = 0.dp, bottomEnd = 0.dp)
+    }
+    val dy = if (top) 5.dp else (-5).dp
+    return when (st.id) {
+        "brutal", "maximal" -> if (top) this else this.background(p.surface)
+
+        "minimal" -> this.background(p.bg)
+
+        "flat" -> this.background(lerp(p.bg, p.fg, 0.07f))
+
+        "glass" -> this
+            .softShadow(shape, Color.Black.copy(alpha = 0.18f), 18.dp, 0.dp, dy, p.surface.copy(alpha = 0.4f))
+            .background(
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.12f))),
+                shape
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.9f), Color.White.copy(alpha = 0.2f))),
+                shape
+            )
+
+        "neu" -> {
+            val lightBg = p.bg.luminance() > 0.5f
+            val darkShade = if (lightBg) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.75f)
+            val lightShade = if (lightBg) Color.White.copy(alpha = 0.95f) else Color.White.copy(alpha = 0.08f)
+            this
+                .softShadow(shape, darkShade, 12.dp, 0.dp, dy, p.bg)
+                .softShadow(shape, lightShade, 12.dp, 0.dp, -dy, p.bg)
+                .background(p.bg, shape)
+        }
+
+        "clay" -> this
+            .softShadow(shape, lerp(p.surface, Color.Black, 0.5f).copy(alpha = 0.45f), 20.dp, 0.dp, dy, p.surface)
+            .background(
+                Brush.verticalGradient(listOf(lerp(p.surface, Color.White, 0.35f), p.surface, lerp(p.surface, Color.Black, 0.1f))),
+                shape
+            )
+            .border(2.dp, Color.White.copy(alpha = 0.55f), shape)
+
+        "bento" -> this
+            .softShadow(shape, Color.Black.copy(alpha = 0.12f), 10.dp, 0.dp, 3.dp, p.surface)
+            .background(p.surface, shape)
+            .border(1.dp, p.fg.copy(alpha = 0.14f), shape)
+
+        "material" -> this
+            .softShadow(shape, Color.Black.copy(alpha = 0.32f), 8.dp, 0.dp, if (top) 4.dp else (-4).dp, p.surface)
+            .background(p.surface, shape)
+
+        "cyber" -> this
+            .softShadow(shape, p.accent.copy(alpha = 0.7f), 16.dp, 0.dp, 0.dp, p.surface)
+            .background(p.surface, shape)
+
+        else -> this.background(p.surface, shape)
+    }
 }

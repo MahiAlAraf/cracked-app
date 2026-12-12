@@ -60,6 +60,14 @@ object Accounts {
             }
         }
         ready = true
+        // Open straight into the app when the profile used last may sign in without asking:
+        // it has no password, or its quick login (save password) is on. Signing out clears this.
+        val active = reg.getString("active", null)
+        val prof = if (active != null) find(active) else null
+        if (prof != null && (!prof.hasPassword || prof.quick)) {
+            AppState.load(ctx, prof.id)
+            activeId.value = prof.id
+        }
     }
 
     private fun persist() {
@@ -101,14 +109,14 @@ object Accounts {
         AppState.load(ctx, id)
         AppState.saveProfile(name, email)
         activeId.value = id
-        registry?.edit()?.putString("last", id)?.apply()
+        registry?.edit()?.putString("last", id)?.putString("active", id)?.apply()
         return prof
     }
 
     fun signIn(ctx: Context, id: String) {
         AppState.load(ctx, id)
         activeId.value = id
-        registry?.edit()?.putString("last", id)?.apply()
+        registry?.edit()?.putString("last", id)?.putString("active", id)?.apply()
     }
 
     /** The profile used last, so the daily reminder can still work when the app is closed. */
@@ -120,6 +128,7 @@ object Accounts {
     fun signOut() {
         AppState.unload()
         activeId.value = null
+        registry?.edit()?.remove("active")?.apply()
     }
 
     /** Keeps the picker's name and email in step with edits made in Settings. */
@@ -154,6 +163,7 @@ object Accounts {
     fun delete(ctx: Context, id: String) {
         profiles.removeAll { it.id == id }
         persist()
+        if (registry?.getString("active", null) == id) registry?.edit()?.remove("active")?.apply()
         ctx.deleteSharedPreferences(AppState.prefsNameOf(id))
         java.io.File(ctx.filesDir, "avatar_$id.jpg").delete()
     }

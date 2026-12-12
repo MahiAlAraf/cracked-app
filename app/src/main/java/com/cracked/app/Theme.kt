@@ -242,8 +242,39 @@ fun BrutalBox(
         spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
         label = "shift"
     )
-    val scale by animateFloatAsState(if (down) 0.985f else 1f, label = "scale")
-    val face by animateColorAsState(faceTarget, tween(180), label = "face")
+    // Press feedback depends on the UI style:
+    //  Minimalism and Flat: a clean, quiet dip and a slight darkening.
+    //  Cyberpunk: a sharp glitch, with a quick sideways jitter, a colour flash and a neon ghost image.
+    //  All other styles: the original spring press.
+    val calm = st.id == "minimal" || st.id == "flat"
+    val cyber = st.id == "cyber"
+    val scale by animateFloatAsState(
+        if (down) (if (calm) 0.97f else if (cyber) 0.99f else 0.985f) else 1f,
+        if (calm) tween<Float>(110) else spring<Float>(),
+        label = "scale"
+    )
+    val tint by animateFloatAsState(if (down && calm) 1f else 0f, tween(110), label = "tint")
+    var glitchX by remember { mutableStateOf(0f) }
+    var glitchFlash by remember { mutableStateOf(false) }
+    LaunchedEffect(down) {
+        if (cyber && down) {
+            for (dx in listOf(-5f, 6f, -3f, 4f, -2f, 0f)) {
+                glitchX = dx
+                glitchFlash = !glitchFlash
+                delay(24)
+            }
+            glitchFlash = false
+        } else {
+            glitchX = 0f
+            glitchFlash = false
+        }
+    }
+    val faceBase by animateColorAsState(faceTarget, tween(180), label = "face")
+    val face = when {
+        calm -> lerp(faceBase, p.fg, 0.10f * tint)
+        cyber && glitchFlash -> lerp(faceBase, p.accent2, 0.7f)
+        else -> faceBase
+    }
 
     Box(modifier = modifier.padding(end = reserve, bottom = reserve)) {
         if (st.id == "maximal") {
@@ -263,8 +294,16 @@ fun BrutalBox(
                     .background(p.fg, shape)
             )
         }
+        if (cyber && glitchX != 0f) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .offset((-glitchX * 1.6f).dp, 0.dp)
+                    .background(p.accent2.copy(alpha = 0.55f), shape)
+            )
+        }
         var layer = Modifier
-            .offset(shift, shift)
+            .offset(shift + glitchX.dp, shift)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
             .styledSurface(st, p, face, shape)
@@ -487,8 +526,7 @@ fun Avatar(size: Dp) {
     Box(
         Modifier
             .size(size)
-            .background(p.accent, shape)
-            .border(3.dp, p.fg, shape)
+            .styledSurface(LocalStyle.current, p, p.accent, shape, small = true)
             .clip(shape),
         contentAlignment = Alignment.Center
     ) {
@@ -571,7 +609,7 @@ fun ScreenFrame(
             .imePadding()
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().styledBar(st, p, top = true).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (profile) {
@@ -601,7 +639,7 @@ fun ScreenFrame(
         }
         Box(
             Modifier.fillMaxWidth().height(st.ruleHeight())
-                .background(if (st.id == "cyber") p.accent else if (st.hard) p.fg else p.fg.copy(alpha = 0.12f))
+                .background(st.ruleColor(p))
         )
         var body = Modifier.weight(1f).fillMaxWidth()
         if (scroll) body = body.verticalScroll(rememberScrollState())
@@ -615,11 +653,12 @@ fun ScreenFrame(
 @Composable
 fun Dock(selected: Int, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
-    val shape = RoundedCornerShape(12.dp)
+    val st = LocalStyle.current
+    val shape = st.shape(0.85f)
     val labels = listOf("CODE", "STUDENT", "SETTINGS")
     val glyphs = listOf("</>", "[A+]", "[=]")
-    Column(Modifier.fillMaxWidth().background(p.surface)) {
-        Box(Modifier.fillMaxWidth().height(3.dp).background(p.fg))
+    Column(Modifier.fillMaxWidth().styledBar(st, p, top = false)) {
+        Box(Modifier.fillMaxWidth().height(st.ruleHeight()).background(st.ruleColor(p)))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -628,7 +667,6 @@ fun Dock(selected: Int, onSelect: (Int) -> Unit) {
                 val on = selected == i
                 val fill by animateColorAsState(if (on) p.accent else Color.Transparent, tween(200), label = "dockFill")
                 val ink by animateColorAsState(if (on) p.onAccent else p.fg, tween(200), label = "dockInk")
-                val edge by animateColorAsState(if (on) p.fg else Color.Transparent, tween(200), label = "dockEdge")
                 val source = remember { MutableInteractionSource() }
                 val pressed by source.collectIsPressedAsState()
                 val scale by animateFloatAsState(if (pressed) 0.92f else 1f, label = "dockScale")
@@ -636,8 +674,7 @@ fun Dock(selected: Int, onSelect: (Int) -> Unit) {
                     Modifier
                         .weight(1f)
                         .graphicsLayer { scaleX = scale; scaleY = scale }
-                        .background(fill, shape)
-                        .border(3.dp, edge, shape)
+                        .then(if (on) Modifier.styledSurface(st, p, fill, shape, small = true) else Modifier)
                         .clickable(interactionSource = source, indication = null) {
                             onSelect(i)
                             Feedback.click()

@@ -210,21 +210,24 @@ fun LangMark(courseId: String, size: Dp = 54.dp) {
     val b = badgeFor(courseId)
     val p = LocalPalette.current
     val logo = rememberLogoFile(courseId)
-    val shape = RoundedCornerShape(12.dp)
-    // Neo-brutalist tile: thick border and a hard offset shadow, both taken from the active theme.
-    Box(Modifier.size(size + 5.dp)) {
+    val st = LocalStyle.current
+    val shape = st.shape(0.95f)
+    // The logo artwork stays the same. Only the frame around it follows the active UI style:
+    // hard offset shadow for the brutalist styles, soft depth, glass, clay or neon for the others.
+    Box(Modifier.size(size + 6.dp)) {
+        if (st.hard) {
+            Box(
+                Modifier
+                    .padding(start = 5.dp, top = 5.dp)
+                    .size(size)
+                    .background(p.accent, shape)
+                    .border(3.dp, p.fg, shape)
+            )
+        }
         Box(
             Modifier
-                .padding(start = 5.dp, top = 5.dp)
                 .size(size)
-                .background(p.accent, shape)
-                .border(3.dp, p.fg, shape)
-        )
-        Box(
-            Modifier
-                .size(size)
-                .background(if (logo != null) Color.White else b.bg, shape)
-                .border(3.dp, p.fg, shape),
+                .styledSurface(st, p, if (logo != null) Color.White else b.bg, shape, small = true),
             contentAlignment = Alignment.Center
         ) {
             if (logo != null) {
