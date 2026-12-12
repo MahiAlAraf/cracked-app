@@ -156,7 +156,9 @@ fun Offline.run(ctx: Context, langId: String, code: String, onOut: (String) -> U
     when (langId) {
         "python" -> runPython(ctx, code, onOut, onDone)
         "c" -> runC(ctx, code, onOut, onDone)
+        "java" -> JavaOffline.run(ctx, code, onOut, onDone)
         else -> null
     }
 
-fun Offline.supports(langId: String) = langId == "python" || langId == "c"
+fun Offline.supports(langId: String, ctx: Context? = null) =
+    langId == "python" || langId == "c" || (langId == "java" && (ctx == null || JavaOffline.available(ctx)))

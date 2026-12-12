@@ -262,7 +262,7 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                         AppState.saveSettings()
                     }
                 }
-                Note("Off: Python and C run on your phone without internet. JavaScript and HTML always run on the phone. On: every language, including Python and C, runs on the online compiler. Languages without an offline engine always run online.")
+                Note("Off: Python, C and Java run on your phone without internet. JavaScript and HTML always run on the phone. On: every language, including Python, C and Java, runs on the online compiler. Languages without an offline engine always run online.")
 
                 SettingTitle("compiler server")
                 Note("Python and C run on your phone without internet. Other languages use this server.")

@@ -75,6 +75,9 @@ chaquopy {
 }
 
 dependencies {
+    // Offline Java: the Eclipse compiler turns source into classes, D8 turns classes into Android code.
+    implementation("org.eclipse.jdt:ecj:3.26.0")
+    implementation("com.android.tools:r8:8.7.18")
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")

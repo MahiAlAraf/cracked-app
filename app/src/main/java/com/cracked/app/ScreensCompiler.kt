@@ -260,7 +260,7 @@ fun CompilerScreen(back: () -> Unit) {
         if (!lang.web) {
             val mode = when {
                 AppState.advancedCompile -> "Advanced compiling is ON: runs online."
-                Offline.supports(lang.id) -> "Runs offline on your phone."
+                Offline.supports(lang.id, ctx) -> "Runs offline on your phone."
                 else -> "No offline engine for this language yet, so it runs online."
             }
             BText(mode, 12.sp, FontWeight.Bold, color = LocalPalette.current.dim)
@@ -276,7 +276,7 @@ fun CompilerScreen(back: () -> Unit) {
                 input = ""
                 result = null
                 liveMode = false
-                if (!(Offline.supports(lang.id) && !AppState.advancedCompile && startLive(code))) execute()
+                if (!(Offline.supports(lang.id, ctx) && !AppState.advancedCompile && startLive(code))) execute()
             }
         }
         if (lang.web) {

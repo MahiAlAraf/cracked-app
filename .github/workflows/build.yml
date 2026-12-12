@@ -28,6 +28,16 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.1.10909125" "cmake;3.22.1"
 
+      - name: Build Java class library for offline Java
+        run: |
+          AJ=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
+          echo "Using $AJ"
+          mkdir -p /tmp/aj "$GITHUB_WORKSPACE/app/src/main/assets/javalib"
+          cd /tmp/aj
+          unzip -q "$AJ" 'java/*' 'javax/*' 'org/json/*' -d .
+          zip -q -r -9 "$GITHUB_WORKSPACE/app/src/main/assets/javalib/rt.jar" java javax org
+          ls -la "$GITHUB_WORKSPACE/app/src/main/assets/javalib"
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build signed release APK
