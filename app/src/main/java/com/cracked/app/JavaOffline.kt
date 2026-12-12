@@ -30,10 +30,17 @@ object JavaOffline {
 
     private fun prepareRt(ctx: Context): File {
         val out = File(ctx.filesDir, "javalib/rt.jar")
-        val size = ctx.assets.openFd(RT_ASSET).use { it.length }
-        if (!out.exists() || out.length() != size) {
+        val stamp = File(ctx.filesDir, "javalib/rt.stamp")
+        val ver = try {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime.toString()
+        } catch (e: Exception) {
+            "0"
+        }
+        val have = try { stamp.readText() } catch (e: Exception) { "" }
+        if (!out.exists() || out.length() < 1000L || have != ver) {
             out.parentFile?.mkdirs()
             ctx.assets.open(RT_ASSET).use { input -> out.outputStream().use { input.copyTo(it) } }
+            stamp.writeText(ver)
         }
         return out
     }
@@ -150,7 +157,7 @@ object JavaOffline {
                 exit = p.waitFor()
             } catch (t: Throwable) {
                 onOut("\nOffline Java could not run: " + (t.message ?: t.toString()) +
-                    "\nTurn on Advanced Compiling in Settings > More to run Java online.\n")
+                    "\nTurn on Advanced Compiling on the Compiler screen to run Java online.\n")
             }
             session.exitCode = exit
             session.finished = true
