@@ -28,6 +28,9 @@ data class LocalProfile(
 object Accounts {
     val profiles = mutableStateListOf<LocalProfile>()
     val activeId = mutableStateOf<String?>(null)
+
+    /** Theme of the profile picker. Empty means follow the phone's light or dark setting. */
+    val loginTheme = mutableStateOf("")
     private var registry: android.content.SharedPreferences? = null
     private var ready = false
 
@@ -35,6 +38,7 @@ object Accounts {
         if (ready) return
         val reg = ctx.getSharedPreferences("cracked_accounts", Context.MODE_PRIVATE)
         registry = reg
+        loginTheme.value = reg.getString("loginTheme", "") ?: ""
         profiles.clear()
         val arr = JSONArray(reg.getString("profiles", "[]") ?: "[]")
         for (i in 0 until arr.length()) {
@@ -76,6 +80,11 @@ object Accounts {
     }
 
     private fun newSalt(): String = java.util.UUID.randomUUID().toString().replace("-", "")
+
+    fun setLoginTheme(themeId: String) {
+        loginTheme.value = themeId
+        registry?.edit()?.putString("loginTheme", themeId)?.apply()
+    }
 
     fun find(id: String): LocalProfile? = profiles.firstOrNull { it.id == id }
 

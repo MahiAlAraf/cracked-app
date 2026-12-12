@@ -94,6 +94,8 @@ object AppState {
     val aiKeys = mutableStateMapOf<String, String>()
     val aiModels = mutableStateMapOf<String, String>()
     var judgeUrl by mutableStateOf("https://ce.judge0.com")
+    /** On: run code on the online server. Off: run on the phone when the language supports it. */
+    var advancedCompile by mutableStateOf(false)
     var streak by mutableIntStateOf(0)
     var lastDaily by mutableStateOf("")
 
@@ -161,6 +163,7 @@ object AppState {
         if (oldKey.isNotBlank() && aiKeys["anthropic"].isNullOrBlank()) aiKeys["anthropic"] = oldKey
         val oldModel = p.getString("model", "") ?: ""
         if (oldModel.isNotBlank() && aiModels["anthropic"].isNullOrBlank()) aiModels["anthropic"] = oldModel
+        advancedCompile = p.getBoolean("advancedCompile", false)
         judgeUrl = p.getString("judgeUrl", "https://ce.judge0.com") ?: "https://ce.judge0.com"
         streak = p.getInt("streak", 0)
         lastDaily = p.getString("lastDaily", "") ?: ""
@@ -225,6 +228,7 @@ object AppState {
         for ((k, v) in aiModels) mj.put(k, v)
         e.putString("aiModels", mj.toString())
         e.putString("judgeUrl", judgeUrl)
+        e.putBoolean("advancedCompile", advancedCompile)
         e.apply()
     }
 

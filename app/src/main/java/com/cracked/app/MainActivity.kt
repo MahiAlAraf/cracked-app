@@ -47,7 +47,10 @@ class MainActivity : ComponentActivity() {
             // Before anyone signs in, the picker follows the phone's light/dark setting.
             val signedInNow = Accounts.activeId.value != null
             val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
-            val themeId = if (signedInNow) AppState.themeId else if (systemDark) "noir" else "paper"
+            val chosenLogin = Accounts.loginTheme.value
+            val themeId = if (signedInNow) AppState.themeId
+            else if (chosenLogin.isNotEmpty()) chosenLogin
+            else if (systemDark) "noir" else "paper"
             val darkBackground = themeById(themeId).bg.luminance() < 0.5f
             LaunchedEffect(themeId) {
                 val transparent = android.graphics.Color.TRANSPARENT

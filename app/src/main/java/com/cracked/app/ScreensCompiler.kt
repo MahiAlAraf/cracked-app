@@ -257,6 +257,14 @@ fun CompilerScreen(back: () -> Unit) {
             code, { codes[langId] = it },
             label = "code | ${lang.label}", minHeight = 220.dp, mono = true
         )
+        if (!lang.web) {
+            val mode = when {
+                AppState.advancedCompile -> "Advanced compiling is ON: runs online."
+                Offline.supports(lang.id) -> "Runs offline on your phone."
+                else -> "No offline engine for this language yet, so it runs online."
+            }
+            BText(mode, 12.sp, FontWeight.Bold, color = LocalPalette.current.dim)
+        }
         BrutalButton(if (running) "RUNNING..." else "RUN", enabled = !running) {
             if (lang.web) {
                 webHtml = if (lang.id == "html") code else Runner.jsPage(code)
@@ -268,7 +276,7 @@ fun CompilerScreen(back: () -> Unit) {
                 input = ""
                 result = null
                 liveMode = false
-                if (!(Offline.supports(lang.id) && startLive(code))) execute()
+                if (!(Offline.supports(lang.id) && !AppState.advancedCompile && startLive(code))) execute()
             }
         }
         if (lang.web) {

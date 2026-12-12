@@ -209,6 +209,13 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                         row.forEach { t -> ThemeSwatch(t, t.id == AppState.themeId, Modifier.weight(1f)) }
                     }
                 }
+                SettingTitle("Use as Login Theme")
+                val isLoginTheme = Accounts.loginTheme.value == AppState.themeId
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("On", isLoginTheme) { Accounts.setLoginTheme(AppState.themeId) }
+                    Chip("Off", !isLoginTheme) { if (isLoginTheme) Accounts.setLoginTheme("") }
+                }
+                Note("When on, the profile picker uses the theme selected above, for everyone on this phone. Whoever changes it last decides. When off, the picker follows your phone's light or dark setting.")
             }
 
             "ai" -> {
@@ -243,6 +250,19 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit) {
                         applyNotify(AppState.notifyOn, hour)
                     }
                 }
+
+                SettingTitle("advanced compiling")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("On", AppState.advancedCompile) {
+                        AppState.advancedCompile = true
+                        AppState.saveSettings()
+                    }
+                    Chip("Off", !AppState.advancedCompile) {
+                        AppState.advancedCompile = false
+                        AppState.saveSettings()
+                    }
+                }
+                Note("Off: Python and C run on your phone without internet. JavaScript and HTML always run on the phone. On: every language, including Python and C, runs on the online compiler. Languages without an offline engine always run online.")
 
                 SettingTitle("compiler server")
                 Note("Python and C run on your phone without internet. Other languages use this server.")
