@@ -38,6 +38,16 @@ jobs:
           zip -q -r -9 "$GITHUB_WORKSPACE/app/src/main/assets/javalib/rt.jar" java javax org
           ls -la "$GITHUB_WORKSPACE/app/src/main/assets/javalib"
 
+      - name: Bundle the Java compiler API classes (missing on Android)
+        run: |
+          JH="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
+          rm -rf /tmp/jm && mkdir -p /tmp/jm "$GITHUB_WORKSPACE/app/libs"
+          jimage extract --dir /tmp/jm --include 'regex:/java.compiler/.*' "$JH/lib/modules"
+          rm -f /tmp/jm/java.compiler/module-info.class
+          cd /tmp/jm/java.compiler
+          zip -q -r -9 "$GITHUB_WORKSPACE/app/libs/javacompiler.jar" javax
+          ls -la "$GITHUB_WORKSPACE/app/libs"
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build signed release APK
