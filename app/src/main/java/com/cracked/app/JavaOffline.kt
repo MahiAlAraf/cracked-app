@@ -156,7 +156,16 @@ object JavaOffline {
                 }
                 exit = p.waitFor()
             } catch (t: Throwable) {
-                onOut("\nOffline Java could not run: " + (t.message ?: t.toString()) +
+                val trace = StringBuilder()
+                var cur: Throwable? = t
+                var depth = 0
+                while (cur != null && depth < 4) {
+                    trace.append(cur.javaClass.name).append(": ").append(cur.message ?: "").append("\n")
+                    cur.stackTrace.take(6).forEach { trace.append("   at ").append(it.toString()).append("\n") }
+                    cur = cur.cause
+                    depth++
+                }
+                onOut("\nOffline Java could not run:\n" + trace.toString() +
                     "\nTurn on Advanced Compiling on the Compiler screen to run Java online.\n")
             }
             session.exitCode = exit
