@@ -1,48 +1,115 @@
-# CRACKED (Android, personal use)
+<div align="center">
 
-![logo](docs/logo.png)
+<img src="docs/logo.png" alt="CRACKED logo" width="120" />
 
-Brutalist black-and-white study app: language courses, compiler, handwriting generator, daily quiz, certificates.
-Kotlin + Jetpack Compose. Min Android 10 (API 29).
+# CRACKED
 
-## Build the APK
+**The study helper for CSE students. Learn, compile, practice and get certified, all on your phone.**
 
-**Option A: Android Studio (easiest)**
-1. Install Android Studio. Open this folder (`File > Open`). Wait for Gradle sync.
-2. `Build > Build Bundle(s) / APK(s) > Build APK(s)`.
-3. The file is at `app/build/outputs/apk/debug/app-debug.apk`. Copy it to your phone and tap it
-   (allow "install unknown apps" for your file manager when asked).
+![Platform](https://img.shields.io/badge/platform-Android%2010%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Build](https://img.shields.io/github/actions/workflow/status/MahiAlAraf/cracked-app/build.yml?label=build)
 
-**Option B: command line** (needs JDK 17 and the Android SDK): `./gradlew assembleDebug`
+[Download](#-download) · [Features](#-features) · [Build it yourself](#-build-it-yourself) · [AI setup](#-ai-setup) · [Contributing](#-contributing)
 
-**Option C: GitHub Actions**: push to a private repo, run the "Build APK" workflow, download the artifact.
+</div>
 
-## Set up the online features (Settings screen)
+---
 
-| Feature | What it needs |
+## About
+
+CRACKED is a native Android app made by a CSE student, for CSE students. It bundles
+language courses with lessons and exams, an in-app compiler that works offline, a
+handwriting generator for assignments, a daily quiz and printable certificates, in one
+app that stores everything on your own phone. No account, no server, no tracking.
+
+## Features
+
+| | |
 |---|---|
-| Compiler (Python, C, C++, Java, Rust, Go, Kotlin, Ruby, PHP) | A Judge0 server. Default is the public `https://ce.judge0.com` (rate limited, may change). You can point it at your own Judge0. |
-| Compiler (JavaScript, HTML) | Nothing. Runs in an in-app WebView. |
-| Handwriting: "Solve with AI", certificate line | Settings > AI Service: pick Anthropic, OpenAI, Gemini or any OpenAI-compatible server, then model + API key. Called straight from the phone. |
-| Handwriting: "Write my text" | Nothing. Fully offline. |
-| Certificate citation line | Optional. Uses the same API key; falls back to a fixed sentence without it. |
+| **Courses** | Lessons, practice problems and a 10-question exam for C, C++, Java, Python, JavaScript, HTML, Kotlin and Rust. Levels run from Beginner to Advanced. |
+| **Offline compiler** | Run Python, C and Java without internet. Other languages fall back to an online Judge0 server. |
+| **Handwriting** | Turn text into handwritten pages, or let an AI solve an assignment from a photo or PDF. Export as PDF, image or Docs. |
+| **Daily quiz** | A short quiz every day, with a streak counter and a reminder notification. |
+| **Certificates** | Pass an exam and get a certificate you can download as PDF, Docs or an image. |
+| **Syllabus & cover pages** | Build a syllabus and generate assignment cover pages. |
+| **Multiple profiles** | Several people can share one phone. Each profile has its own progress and optional password. |
+| **Your look** | 10 UI styles (glass, neumorphism, cyber, brutalist and more), colour themes, fonts and a drag-and-drop home layout editor. |
+| **Bangla & English** | The interface switches between both languages. |
 
-## Notes
-- Java programs must use `public class Main`.
-- Handwriting uses the phone's built-in cursive font. For a better look, put a handwriting `.ttf` at
-  `app/src/main/assets/fonts/handwriting.ttf` (create the folders) and rebuild.
-- Excel output holds the answers as text in a script font (Excel cannot hold handwriting images the way PDF/Docs/Image can).
-- Certificates are stored on the phone permanently and can be re-downloaded as PDF, Docs or Image (saved to Downloads/Cracked).
-- Delete History in Settings erases progress, points, streak and quiz records but keeps certificates.
-- Levels per language: Beginner 0, Novice 20, Intermediate 50, Proficient 85, Advanced 110 points.
-- Exam unlocks after all 6 lessons are marked complete; pass mark is 70% (7 of 10).
+## Download
 
-## Layout (bottom dock)
-- **CODE**: Learn, Compiler (terminal), Daily Quiz, Certificates
-- **STUDENT**: Handwriting assistant, Cover page generator
-- **SETTINGS**: profile picture, name/email, 12 colour themes, alerts, API key, history, update check
+Grab the latest APK from the [Releases page](https://github.com/MahiAlAraf/cracked-app/releases/latest),
+copy it to your phone and tap it. Android will ask you to allow installs from your file manager or browser.
 
-## Updates
-Every push to `main` builds a signed APK and publishes it under **Releases** (`v<run number>`).
-All builds use the same signing key (`app/cracked-release.jks`), so each new APK installs over the old one
-and keeps your progress. Keep the repo **private**: the key and its password are in the repo.
+> Every release is signed with the same key, so new versions install over old ones and keep your data.
+
+## Build it yourself
+
+**Requirements:** Android Studio (or the Android SDK), JDK 17, NDK `26.1.10909125` and CMake `3.22.1`.
+
+```bash
+git clone https://github.com/MahiAlAraf/cracked-app.git
+cd cracked-app
+./gradlew assembleDebug
+```
+
+The APK appears at `app/build/outputs/apk/debug/app-debug.apk`.
+
+> **Offline Java:** the Java runtime library and compiler API jar are generated by the GitHub
+> Actions workflow (see `.github/workflows/build.yml`). A plain local build works, but offline
+> Java needs those two generated files.
+
+### Release builds and signing
+
+Release APKs are built and signed by GitHub Actions on every push to `main`. The signing key is
+**not** stored in this repository. To build releases in your own fork, create a keystore and add
+three repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Contents |
+|---|---|
+| `KEYSTORE_BASE64` | Your `.jks` / PKCS12 keystore, base64-encoded |
+| `KEYSTORE_PASSWORD` | The keystore (and key) password |
+| `KEY_ALIAS` | The key alias |
+
+## AI setup
+
+AI is optional. It powers "Solve with AI" in Handwriting and the certificate citation line.
+
+1. Open **Settings → AI Service**.
+2. Choose Anthropic, OpenAI, Google Gemini or any OpenAI-compatible server.
+3. Pick a model (for Gemini you can fetch the list your key can use, or type any model ID) and paste your API key.
+
+Your key stays on your phone and is sent only to the provider you choose.
+
+## Tech stack
+
+- **Kotlin** and **Jetpack Compose** for the UI
+- **Chaquopy** (Python), **TinyCC** via the NDK (C) and **ECJ + D8** (Java) for the offline compiler
+- **Judge0** as the online compiler fallback
+- **GitHub Actions** for build, signing and releases
+
+## Project layout
+
+```
+app/src/main/java/com/cracked/app/   Screens, courses, compilers, themes and data
+app/src/main/cpp/                     Native C runner (TinyCC)
+app/src/main/assets/                  Fonts, language logos and bundled runtime files
+docs/                                 Logo, font notes and third-party notices
+```
+
+## Contributing
+
+Issues and pull requests are welcome. For larger changes, open an issue first so we can talk
+about it. Please keep code readable and follow the existing style.
+
+## License
+
+Released under the [MIT License](LICENSE). Bundled fonts and third-party components keep their
+own licences; see [docs/FONTS.md](docs/FONTS.md) and [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+
+## Author
+
+Made by [MahiAlAraf](https://github.com/MahiAlAraf), CSE student at East West University.
