@@ -147,6 +147,7 @@ object Accounts {
     }
 
     fun signOut() {
+        if (activeId.value != null) setLoginStyle(AppState.uiStyle)
         AppState.unload()
         activeId.value = null
         registry?.edit()?.remove("active")?.apply()
