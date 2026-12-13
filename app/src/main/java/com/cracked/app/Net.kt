@@ -352,21 +352,29 @@ object Ai {
         return choices.getJSONObject(0).getJSONObject("message").optString("content", "")
     }
 
-    private fun gemini(key: String, model: String, system: String, text: String, att: Attachment?, maxTokens: Int): String {
+    const val GEMINI_DEFAULT = "gemini-3.5-flash-lite"
+
+    /** Model ids that Google has retired; a saved one of these is replaced automatically. */
+    val GEMINI_RETIRED = setOf(
+        "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash",
+        "gemini-1.5-pro", "gemini-1.0-pro", "gemini-pro"
+    )
+
+    private fun geminiBody(system: String, text: String, att: Attachment?, maxTokens: Int): String {
         val parts = JSONArray()
         parts.put(JSONObject().put("text", text))
         if (att != null) {
             val data = JSONObject().put("mimeType", att.mime).put("data", b64(att))
             parts.put(JSONObject().put("inlineData", data))
         }
-        val body = JSONObject()
+        return JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
             .put("generationConfig", JSONObject().put("maxOutputTokens", maxTokens))
-        val headers = mapOf("x-goog-api-key" to key, "Content-Type" to "application/json")
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
-        val (code, resp) = Http.send("POST", url, headers, body.toString(), 120000)
-        if (code !in 200..299) throw IllegalStateException("Gemini $code: ${errorText(resp)}")
+            .toString()
+    }
+
+    private fun geminiParse(resp: String): String {
         val candidates = JSONObject(resp).optJSONArray("candidates")
         if (candidates == null || candidates.length() == 0) {
             throw IllegalStateException("Gemini returned no answer (it may have been blocked).")
@@ -376,6 +384,94 @@ object Ai {
         val sb = StringBuilder()
         for (i in 0 until outParts.length()) sb.append(outParts.getJSONObject(i).optString("text", ""))
         return sb.toString()
+    }
+
+    /** The text-capable Gemini models this key can use, newest and cheapest first. Blocking call. */
+    fun geminiModels(key: String): List<String> {
+        val headers = mapOf("x-goog-api-key" to key)
+        val (code, resp) = Http.send(
+            "GET", "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", headers, null, 20000
+        )
+        if (code !in 200..299) throw IllegalStateException("Gemini $code: ${errorText(resp)}")
+        val arr = JSONObject(resp).optJSONArray("models") ?: return emptyList()
+        val out = ArrayList<String>()
+        for (i in 0 until arr.length()) {
+            val m = arr.optJSONObject(i) ?: continue
+            val id = m.optString("name", "").removePrefix("models/")
+            if (!id.startsWith("gemini")) continue
+            val low = id.lowercase()
+            if (listOf("embedding", "tts", "image", "live", "audio", "robotics", "vision", "aqa", "native")
+                    .any { low.contains(it) }) continue
+            val methods = m.optJSONArray("supportedGenerationMethods")
+            var ok = methods == null
+            if (methods != null) for (j in 0 until methods.length()) {
+                if (methods.optString(j) == "generateContent") ok = true
+            }
+            if (ok) out.add(id)
+        }
+        fun rank(id: String): Int = when {
+            id == GEMINI_DEFAULT -> 0
+            id.contains("flash-lite") -> 1
+            id.contains("flash") -> 2
+            id.contains("pro") -> 3
+            else -> 4
+        }
+        // Prefer stable ids over previews/experiments inside the same rank.
+        return out.distinct().sortedWith(
+            compareBy<String>({ rank(it) }, { it.contains("preview") || it.contains("exp") }, { it })
+        )
+    }
+
+    private fun geminiOnce(key: String, model: String, body: String): Pair<Int, String> {
+        val headers = mapOf("x-goog-api-key" to key, "Content-Type" to "application/json")
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/${model.trim()}:generateContent"
+        return Http.send("POST", url, headers, body, 120000)
+    }
+
+    private fun geminiMissing(code: Int, resp: String): Boolean {
+        if (code == 404) return true
+        val low = resp.lowercase()
+        return code == 400 && (low.contains("not found") || low.contains("no longer available") ||
+            low.contains("not supported for generatecontent"))
+    }
+
+    private fun gemini(key: String, model: String, system: String, text: String, att: Attachment?, maxTokens: Int): String {
+        val body = geminiBody(system, text, att, maxTokens)
+        var chosen = model.trim().ifEmpty { GEMINI_DEFAULT }
+        if (chosen in GEMINI_RETIRED) chosen = GEMINI_DEFAULT
+        var (code, resp) = geminiOnce(key, chosen, body)
+        if (code in 200..299) {
+            if (chosen != model.trim()) rememberGemini(chosen)
+            return geminiParse(resp)
+        }
+        if (!geminiMissing(code, resp)) throw IllegalStateException("Gemini $code: ${errorText(resp)}")
+        // The chosen model is gone: ask Google which ones this key can use and try a few.
+        val first = "Gemini $code: ${errorText(resp)}"
+        val tried = mutableSetOf(chosen)
+        val pool = ArrayList<String>()
+        if (GEMINI_DEFAULT !in tried) pool.add(GEMINI_DEFAULT)
+        try { pool.addAll(geminiModels(key)) } catch (e: Exception) { /* fall through with the default only */ }
+        var attempts = 0
+        for (m in pool) {
+            if (!tried.add(m) || attempts >= 4) continue
+            attempts++
+            val r = geminiOnce(key, m, body)
+            if (r.first in 200..299) {
+                rememberGemini(m)
+                return geminiParse(r.second)
+            }
+            if (!geminiMissing(r.first, r.second)) {
+                throw IllegalStateException("Gemini ${r.first}: ${errorText(r.second)}")
+            }
+        }
+        throw IllegalStateException("$first. No other Gemini model worked either; pick one in AI Service.")
+    }
+
+    private fun rememberGemini(id: String) {
+        try {
+            AppState.aiModels["gemini"] = id
+            AppState.saveSettings()
+        } catch (e: Exception) { /* best effort */ }
     }
 
     private suspend fun call(system: String, text: String, att: Attachment?, maxTokens: Int): String =

@@ -12,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -51,7 +52,7 @@ class MainActivity : ComponentActivity() {
             val themeId = if (signedInNow) AppState.themeId
             else if (chosenLogin.isNotEmpty()) chosenLogin
             else if (systemDark) "noir" else "paper"
-            val styleId = if (signedInNow) AppState.uiStyle else "brutal"
+            val styleId = styleById(if (signedInNow) AppState.uiStyle else Accounts.loginStyle.value).id
             val darkBackground = styleId == "cyber" || themeById(themeId).bg.luminance() < 0.5f
             LaunchedEffect(themeId, styleId) {
                 val transparent = android.graphics.Color.TRANSPARENT
@@ -135,9 +136,29 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
         }
     }
 
-    if (!hasProfile) {
+    // Fluid hand-over between the picker and the app (login, profile switch, sign-out).
+    androidx.compose.animation.AnimatedContent(
+        targetState = hasProfile,
+        transitionSpec = {
+            (androidx.compose.animation.fadeIn(tween(520, delayMillis = 140)) +
+                androidx.compose.animation.scaleIn(
+                    initialScale = 0.93f,
+                    animationSpec = tween(620, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                )) togetherWith
+                (androidx.compose.animation.fadeOut(tween(240)) +
+                    androidx.compose.animation.scaleOut(targetScale = 1.05f, animationSpec = tween(260)))
+        },
+        label = "entrance"
+    ) { inApp ->
+    if (!inApp) {
         ProfilePickerScreen()
     } else {
+        // A short settle-in on every entry, including a normal app start where nothing is swapped.
+        val enter = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(Unit) {
+            enter.animateTo(1f, tween(750, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+        val density = androidx.compose.ui.platform.LocalDensity.current
         Column(
             Modifier
                 .fillMaxSize()
@@ -145,7 +166,14 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                 .systemBarsPadding()
                 .imePadding()
         ) {
-            Box(Modifier.weight(1f)) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .graphicsLayer {
+                        alpha = 0.2f + 0.8f * enter.value
+                        translationY = (1f - enter.value) * 28f * density.density
+                    }
+            ) {
                 val current = stack.last()
                 val view = View(current, if (current == Nav.Root) tab else -1)
                 AnimatedContent(
@@ -189,8 +217,14 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
                 }
             }
             if (stack.size == 1) {
-                Dock(tab) { tab = it }
+                Box(
+                    Modifier.graphicsLayer {
+                        alpha = enter.value
+                        translationY = (1f - enter.value) * 70f * density.density
+                    }
+                ) { Dock(tab) { tab = it } }
             }
         }
+    }
     }
 }

@@ -91,19 +91,25 @@ fun UiStyleScreen(back: () -> Unit) {
             BrutalBox(filled = selected, onClick = {
                 AppState.uiStyle = def.id
                 AppState.saveSettings()
+                Accounts.setLoginStyle(def.id)
             }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        BText(def.label.uppercase(), 15.sp, FontWeight.Black)
-                        Spacer(Modifier.height(4.dp))
-                        BText(def.blurb, 11.sp, FontWeight.Normal, color = LocalPalette.current.dim)
+                Column(Modifier.fillMaxWidth()) {
+                    // The name gets the whole card width, so it can never be squeezed into a mid-word break.
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { BText(def.label.uppercase(), 15.sp, FontWeight.Black) }
                         if (selected) {
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             BText("SELECTED", 11.sp, FontWeight.Black)
                         }
                     }
-                    Spacer(Modifier.width(10.dp))
-                    StylePreview(def)
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            BText(def.blurb, 11.sp, FontWeight.Normal, color = LocalPalette.current.dim)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        StylePreview(def)
+                    }
                 }
             }
         }

@@ -31,6 +31,8 @@ object Accounts {
 
     /** Theme of the profile picker. Empty means follow the phone's light or dark setting. */
     val loginTheme = mutableStateOf("")
+    /** Look of the profile picker: the UI style that was active when someone last used the app. */
+    val loginStyle = mutableStateOf("")
     private var registry: android.content.SharedPreferences? = null
     private var ready = false
 
@@ -39,6 +41,7 @@ object Accounts {
         val reg = ctx.getSharedPreferences("cracked_accounts", Context.MODE_PRIVATE)
         registry = reg
         loginTheme.value = reg.getString("loginTheme", "") ?: ""
+        loginStyle.value = reg.getString("loginStyle", "") ?: ""
         profiles.clear()
         try {
             val arr = JSONArray(reg.getString("profiles", "[]") ?: "[]")
@@ -105,6 +108,11 @@ object Accounts {
         registry?.edit()?.putString("loginTheme", themeId)?.apply()
     }
 
+    fun setLoginStyle(styleId: String) {
+        loginStyle.value = styleId
+        registry?.edit()?.putString("loginStyle", styleId)?.apply()
+    }
+
     fun find(id: String): LocalProfile? = profiles.firstOrNull { it.id == id }
 
     fun passwordOk(p: LocalProfile, password: String): Boolean =
@@ -121,6 +129,7 @@ object Accounts {
         AppState.saveProfile(name, email)
         activeId.value = id
         registry?.edit()?.putString("last", id)?.putString("active", id)?.apply()
+        setLoginStyle(AppState.uiStyle)
         return prof
     }
 
@@ -128,6 +137,7 @@ object Accounts {
         AppState.load(ctx, id)
         activeId.value = id
         registry?.edit()?.putString("last", id)?.putString("active", id)?.apply()
+        setLoginStyle(AppState.uiStyle)
     }
 
     /** The profile used last, so the daily reminder can still work when the app is closed. */

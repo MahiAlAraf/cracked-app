@@ -18,7 +18,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** One AI company (or a custom server) the app can talk to. */
 class AiProvider(
@@ -45,8 +47,8 @@ object AiProviders {
             "Paid. A ChatGPT subscription does not include API credit."
         ),
         AiProvider(
-            "gemini", "Google Gemini", "gemini-2.5-flash",
-            listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"),
+            "gemini", "Google Gemini", "gemini-3.5-flash-lite",
+            listOf("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.5-pro"),
             "https://aistudio.google.com/apikey",
             "Has a free tier, so it is the easiest way to start."
         ),
@@ -71,8 +73,14 @@ fun AiServiceScreen(back: () -> Unit) {
 
     var key by remember(providerId) { mutableStateOf(AppState.aiKeys[providerId] ?: "") }
     var model by remember(providerId) {
-        mutableStateOf(AppState.aiModels[providerId] ?: provider.defaultModel)
+        val saved = AppState.aiModels[providerId]?.trim().orEmpty()
+        mutableStateOf(
+            if (saved.isEmpty() || (providerId == "gemini" && saved in Ai.GEMINI_RETIRED)) provider.defaultModel
+            else saved
+        )
     }
+    var fetched by remember(providerId) { mutableStateOf<List<String>>(emptyList()) }
+    var fetching by remember { mutableStateOf(false) }
     var baseUrl by remember { mutableStateOf(AppState.aiBaseUrl) }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -113,7 +121,7 @@ fun AiServiceScreen(back: () -> Unit) {
         }
 
         SectionLabel(if (providerId == "custom") "3  model" else "2  model")
-        BrutalField(model, { model = it }, label = "model name", singleLine = true)
+        BrutalField(model, { model = it }, label = if (providerId == "gemini") "custom model id" else "model name", singleLine = true)
         if (provider.modelHints.isNotEmpty()) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -121,6 +129,37 @@ fun AiServiceScreen(back: () -> Unit) {
             ) {
                 provider.modelHints.forEach { m -> Chip(m, m == model.trim()) { model = m } }
             }
+        }
+
+        if (providerId == "gemini") {
+            BrutalButton(if (fetching) "LOADING MODELS..." else "FETCH MODELS FROM GOOGLE", filled = false, enabled = !fetching) {
+                val k = key.trim()
+                if (k.isEmpty()) {
+                    status = "Paste your API key first, then fetch the list."
+                } else {
+                    scope.launch {
+                        fetching = true
+                        status = "Asking Google for the models your key can use..."
+                        status = try {
+                            val list = withContext(Dispatchers.IO) { Ai.geminiModels(k) }
+                            fetched = list
+                            if (list.isEmpty()) "Google returned no usable models." else "Found ${list.size} models. Tap one to use it."
+                        } catch (e: Exception) {
+                            "Could not load the list: ${e.message}"
+                        }
+                        fetching = false
+                    }
+                }
+            }
+            if (fetched.isNotEmpty()) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    fetched.forEach { m -> Chip(m, m == model.trim()) { model = m } }
+                }
+            }
+            BText("If a model is ever retired, the app switches to a working one by itself.", 11.sp, FontWeight.Normal)
         }
 
         SectionLabel(if (providerId == "custom") "4  api key" else "3  api key")
