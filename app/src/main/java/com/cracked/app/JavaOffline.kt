@@ -39,7 +39,11 @@ object JavaOffline {
         val have = try { stamp.readText() } catch (e: Exception) { "" }
         if (!out.exists() || out.length() < 1000L || have != ver) {
             out.parentFile?.mkdirs()
-            ctx.assets.open(RT_ASSET).use { input -> out.outputStream().use { input.copyTo(it) } }
+            // Copy to a temporary file first, so a copy that is cut short never looks like a good library.
+            val tmp = File(out.parentFile, "rt.jar.tmp")
+            ctx.assets.open(RT_ASSET).use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            out.delete()
+            if (!tmp.renameTo(out)) throw java.io.IOException("Could not prepare the Java library")
             stamp.writeText(ver)
         }
         return out
@@ -56,7 +60,10 @@ object JavaOffline {
             val last = Regex("(?:class|enum|record)\\s+(\\w+)").findAll(before).lastOrNull()
             if (last != null) mainClass = last.groupValues[1]
         }
-        return Pair(pub ?: "Main", mainClass)
+        // A class in a package must be started by its full name.
+        val pkg = Regex("(?m)^\\s*package\\s+([\\w.]+)\\s*;").find(src)?.groupValues?.get(1)
+        val full = if (pkg != null) "$pkg.$mainClass" else mainClass
+        return Pair(pub ?: "Main", full)
     }
 
     private fun appProcess(): String =
@@ -91,8 +98,10 @@ object JavaOffline {
             var exit = 1
             try {
                 val rt = prepareRt(ctx)
-                val work = File(ctx.cacheDir, "javarun")
-                work.deleteRecursively()
+                // Each run gets its own folder, so a run that was just stopped cannot break the next one.
+                val root = File(ctx.cacheDir, "javarun")
+                root.listFiles()?.forEach { it.deleteRecursively() }
+                val work = File(root, System.currentTimeMillis().toString())
                 val srcDir = File(work, "src").also { it.mkdirs() }
                 val classDir = File(work, "classes").also { it.mkdirs() }
                 val dexDir = File(work, "dex").also { it.mkdirs() }
@@ -131,6 +140,13 @@ object JavaOffline {
                 )
                 val dex = File(dexDir, "classes.dex")
                 dex.setReadOnly()
+                if (session.stopped) {
+                    // Stop was pressed while compiling.
+                    session.exitCode = 130
+                    session.finished = true
+                    onDone(130)
+                    return@Thread
+                }
 
                 // 3. run in its own process
                 val pb = ProcessBuilder(appProcess(), "/system/bin", mainClass)
@@ -139,6 +155,7 @@ object JavaOffline {
                 val p = pb.start()
                 synchronized(pendingInput) {
                     session.proc = p
+                    if (session.stopped) p.destroyForcibly()
                     for (line in pendingInput) {
                         try {
                             p.outputStream.write((line + "\n").toByteArray())
@@ -155,6 +172,7 @@ object JavaOffline {
                     onOut(String(buf, 0, n))
                 }
                 exit = p.waitFor()
+                work.deleteRecursively()
             } catch (t: Throwable) {
                 val trace = StringBuilder()
                 var cur: Throwable? = t

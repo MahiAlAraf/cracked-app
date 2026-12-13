@@ -40,15 +40,21 @@ object Accounts {
         registry = reg
         loginTheme.value = reg.getString("loginTheme", "") ?: ""
         profiles.clear()
-        val arr = JSONArray(reg.getString("profiles", "[]") ?: "[]")
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            profiles.add(
-                LocalProfile(
-                    o.getString("id"), o.getString("name"), o.optString("email", ""),
-                    o.optString("pw", ""), o.optString("salt", ""), o.optBoolean("quick", false)
+        try {
+            val arr = JSONArray(reg.getString("profiles", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("id", "")
+                if (id.isEmpty()) continue
+                profiles.add(
+                    LocalProfile(
+                        id, o.optString("name", ""), o.optString("email", ""),
+                        o.optString("pw", ""), o.optString("salt", ""), o.optBoolean("quick", false)
+                    )
                 )
-            )
+            }
+        } catch (e: Exception) {
+            // A damaged list must not stop the app. The picker will simply start empty.
         }
         // Someone who used an older version already has a profile in the original file.
         if (profiles.isEmpty()) {
@@ -65,8 +71,13 @@ object Accounts {
         val active = reg.getString("active", null)
         val prof = if (active != null) find(active) else null
         if (prof != null && (!prof.hasPassword || prof.quick)) {
-            AppState.load(ctx, prof.id)
-            activeId.value = prof.id
+            try {
+                AppState.load(ctx, prof.id)
+                activeId.value = prof.id
+            } catch (e: Exception) {
+                AppState.unload()
+                activeId.value = null
+            }
         }
     }
 

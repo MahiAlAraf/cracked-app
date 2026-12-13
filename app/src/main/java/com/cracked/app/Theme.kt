@@ -539,7 +539,7 @@ fun Avatar(size: Dp) {
             )
         } else {
             BText(
-                AppState.name.trim().take(1).uppercase().ifEmpty { "?" },
+                firstGlyph(AppState.name).uppercase().ifEmpty { "?" },
                 (size.value * 0.5f).sp,
                 FontWeight.Black,
                 color = p.onAccent
@@ -690,4 +690,11 @@ fun Dock(selected: Int, onSelect: (Int) -> Unit) {
             }
         }
     }
+}
+
+/** The first visible character of a name. Unlike take(1) it does not split emoji or other two-part characters. */
+fun firstGlyph(text: String): String {
+    val t = text.trim()
+    if (t.isEmpty()) return ""
+    return String(Character.toChars(t.codePointAt(0)))
 }

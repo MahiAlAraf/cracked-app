@@ -25,6 +25,8 @@ fun ProfilePickerScreen() {
     var asking by remember { mutableStateOf<LocalProfile?>(null) }
     var typed by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
+    var fails by remember { mutableStateOf(0) }
+    var lockUntil by remember { mutableStateOf(0L) }
 
     // Create form
     var name by remember { mutableStateOf("") }
@@ -41,10 +43,20 @@ fun ProfilePickerScreen() {
                 BText(target.name, 26.sp, FontWeight.Black)
                 BrutalField(typed, { typed = it }, label = "password", singleLine = true, password = true)
                 BrutalButton("OPEN") {
-                    if (Accounts.passwordOk(target, typed)) {
+                    val now = System.currentTimeMillis()
+                    if (now < lockUntil) {
+                        msg = "Too many wrong tries. Wait " + ((lockUntil - now) / 1000 + 1) + " seconds."
+                    } else if (Accounts.passwordOk(target, typed)) {
+                        fails = 0
                         Accounts.signIn(ctx, target.id)
                     } else {
+                        fails += 1
                         msg = "Wrong password."
+                        if (fails >= 5) {
+                            fails = 0
+                            lockUntil = now + 30_000L
+                            msg = "Too many wrong tries. Try again in 30 seconds."
+                        }
                     }
                 }
                 BrutalButton("BACK", filled = false) {
@@ -113,7 +125,7 @@ fun ProfilePickerScreen() {
                                     .border(3.dp, p.fg, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                BText(prof.name.take(1).uppercase(), 20.sp, FontWeight.Black, color = p.onAccent)
+                                BText(firstGlyph(prof.name).uppercase().ifEmpty { "?" }, 20.sp, FontWeight.Black, color = p.onAccent)
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {

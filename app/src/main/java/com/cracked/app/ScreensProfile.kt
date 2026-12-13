@@ -55,7 +55,7 @@ fun ProfileScreen(back: () -> Unit) {
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatBox("POINTS", "${AppState.totalPoints()}", Modifier.weight(1f))
-            StatBox("STREAK", "${AppState.streak}D", Modifier.weight(1f))
+            StatBox("STREAK", "${AppState.currentStreak()}D", Modifier.weight(1f))
             StatBox("CERTS", "${AppState.certs.size}", Modifier.weight(1f))
         }
 

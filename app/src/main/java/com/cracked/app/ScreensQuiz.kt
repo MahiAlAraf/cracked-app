@@ -115,7 +115,7 @@ fun DailyScreen(back: () -> Unit) {
             0 -> {
                 BText("5 QUESTIONS. +5 PTS FOR EVERY CORRECT ANSWER.", 15.sp, FontWeight.Black)
                 BText("Questions come from the languages you have started. One quiz per day.", 13.sp, FontWeight.Normal)
-                BText("STREAK: ${AppState.streak} DAYS", 14.sp)
+                BText("STREAK: ${AppState.currentStreak()} DAYS", 14.sp)
                 BrutalButton("START") { phase = 1 }
             }
             1 -> QuizFlow(
@@ -141,7 +141,7 @@ fun DailyScreen(back: () -> Unit) {
                         BText("DONE FOR TODAY", 26.sp, FontWeight.Black)
                         BText("Come back tomorrow.", 14.sp, FontWeight.Normal)
                     }
-                    BText("STREAK: ${AppState.streak} DAYS", 15.sp)
+                    BText("STREAK: ${AppState.currentStreak()} DAYS", 15.sp)
                 }
                 BrutalButton("BACK") { back() }
             }

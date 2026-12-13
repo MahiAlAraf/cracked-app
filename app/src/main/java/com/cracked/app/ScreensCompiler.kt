@@ -186,23 +186,41 @@ fun CompilerScreen(back: () -> Unit) {
     var liveRunning by remember { mutableStateOf(false) }
     var liveExit by remember { mutableIntStateOf(0) }
     var live by remember { mutableStateOf<LiveSession?>(null) }
-    DisposableEffect(Unit) { onDispose { live?.stop() } }
+    val runCounter = remember { java.util.concurrent.atomic.AtomicInteger(0) }
+    DisposableEffect(Unit) { onDispose { runCounter.incrementAndGet(); live?.stop() } }
 
     val liveBuf = remember { StringBuilder() }
+    // Every run has a number. Output from a run that was stopped or replaced is ignored,
+    // so it can never mix into the next run's terminal or mark the new run as finished.
+
+    fun cancelLive() {
+        runCounter.incrementAndGet()
+        live?.stop()
+        live = null
+        liveRunning = false
+    }
 
     fun startLive(src: String): Boolean {
         val buf = liveBuf
         synchronized(buf) { buf.setLength(0) }
+        val myRun = runCounter.incrementAndGet()
         val s = Offline.run(
             ctx, langId, src,
             onOut = { t ->
-                synchronized(buf) {
-                    buf.append(t)
-                    if (buf.length > 30000) buf.delete(0, buf.length - 20000)
-                    liveText = buf.toString()
+                if (runCounter.get() == myRun) {
+                    synchronized(buf) {
+                        buf.append(t)
+                        if (buf.length > 30000) buf.delete(0, buf.length - 20000)
+                        liveText = buf.toString()
+                    }
                 }
             },
-            onDone = { c -> liveExit = c; liveRunning = false }
+            onDone = { c ->
+                if (runCounter.get() == myRun) {
+                    liveExit = c
+                    liveRunning = false
+                }
+            }
         ) ?: return false
         live = s
         liveText = ""
@@ -242,7 +260,7 @@ fun CompilerScreen(back: () -> Unit) {
         ) {
             Runner.langs.forEach { l ->
                 Chip(l.label, l.id == langId) {
-                    live?.stop()
+                    cancelLive()
                     liveMode = false
                     langId = l.id
                     result = null
@@ -281,7 +299,7 @@ fun CompilerScreen(back: () -> Unit) {
                 webHtml = if (lang.id == "html") code else Runner.jsPage(code)
                 webRun += 1
             } else {
-                live?.stop()
+                cancelLive()
                 sent.clear()
                 outs.clear()
                 input = ""

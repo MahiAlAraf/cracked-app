@@ -154,18 +154,18 @@ object AppState {
         soundId = p.getInt("soundId", 0)
         vibrateOn = p.getBoolean("vibrateOn", false)
         extras.clear()
-        val xj = JSONObject(p.getString("extras", "{}") ?: "{}")
-        for (k in xj.keys()) extras[k] = xj.getString(k)
+        val xj = safeObj(p.getString("extras", "{}"))
+        for (k in xj.keys()) extras[k] = xj.optString(k, "")
         notifyOn = p.getBoolean("notifyOn", true)
         notifyHour = p.getInt("notifyHour", 18)
         aiProvider = p.getString("aiProvider", "anthropic") ?: "anthropic"
         aiBaseUrl = p.getString("aiBaseUrl", "") ?: ""
         aiKeys.clear()
         aiModels.clear()
-        val kj = JSONObject(p.getString("aiKeys", "{}") ?: "{}")
-        for (k in kj.keys()) aiKeys[k] = kj.getString(k)
-        val mj = JSONObject(p.getString("aiModels", "{}") ?: "{}")
-        for (k in mj.keys()) aiModels[k] = mj.getString(k)
+        val kj = safeObj(p.getString("aiKeys", "{}"))
+        for (k in kj.keys()) aiKeys[k] = kj.optString(k, "")
+        val mj = safeObj(p.getString("aiModels", "{}"))
+        for (k in mj.keys()) aiModels[k] = mj.optString(k, "")
         // Older versions stored a single Anthropic key and model.
         val oldKey = p.getString("apiKey", "") ?: ""
         if (oldKey.isNotBlank() && aiKeys["anthropic"].isNullOrBlank()) aiKeys["anthropic"] = oldKey
@@ -179,24 +179,28 @@ object AppState {
         readStrings(p.getString("lessonsDone", "[]"), lessonsDone)
         readStrings(p.getString("syllabi", "[]"), syllabi)
         points.clear()
-        val pj = JSONObject(p.getString("points", "{}") ?: "{}")
-        for (k in pj.keys()) points[k] = pj.getInt(k)
+        val pj = safeObj(p.getString("points", "{}"))
+        for (k in pj.keys()) points[k] = pj.optInt(k, 0)
         attempts.clear()
-        val aj = JSONObject(p.getString("attempts", "{}") ?: "{}")
-        for (k in aj.keys()) attempts[k] = aj.getString(k)
+        val aj = safeObj(p.getString("attempts", "{}"))
+        for (k in aj.keys()) attempts[k] = aj.optString(k, "")
         // Problems solved before attempts were tracked count as locked-correct.
         for (k in solved) if (!attempts.containsKey(k)) attempts[k] = "1|"
         certs.clear()
-        val ca = JSONArray(p.getString("certs", "[]") ?: "[]")
+        val ca = safeArr(p.getString("certs", "[]"))
         for (i in 0 until ca.length()) {
-            val o = ca.getJSONObject(i)
-            certs.add(
-                Certificate(
-                    o.getString("id"), o.getString("courseId"), o.getString("courseName"),
-                    o.getString("holder"), o.getString("email"), o.getInt("score"),
-                    o.getLong("issued"), o.optString("citation", "")
+            try {
+                val o = ca.getJSONObject(i)
+                certs.add(
+                    Certificate(
+                        o.getString("id"), o.getString("courseId"), o.getString("courseName"),
+                        o.getString("holder"), o.getString("email"), o.getInt("score"),
+                        o.getLong("issued"), o.optString("citation", "")
+                    )
                 )
-            )
+            } catch (e: Exception) {
+                // Skip one damaged certificate and keep the rest.
+            }
         }
         avatarVersion += 1
     }
@@ -207,8 +211,24 @@ object AppState {
 
     private fun readStrings(json: String?, into: MutableList<String>) {
         into.clear()
-        val arr = JSONArray(json ?: "[]")
-        for (i in 0 until arr.length()) into.add(arr.getString(i))
+        val arr = safeArr(json)
+        for (i in 0 until arr.length()) {
+            val v = arr.optString(i, "")
+            if (v.isNotEmpty()) into.add(v)
+        }
+    }
+
+    // Saved data that is damaged must never stop the app from opening, so reading is forgiving.
+    private fun safeObj(json: String?): JSONObject = try {
+        JSONObject(json ?: "{}")
+    } catch (e: Exception) {
+        JSONObject()
+    }
+
+    private fun safeArr(json: String?): JSONArray = try {
+        JSONArray(json ?: "[]")
+    } catch (e: Exception) {
+        JSONArray()
     }
 
     fun saveSettings() {
@@ -365,6 +385,13 @@ object AppState {
 
     fun courseStarted(cid: String): Boolean =
         pointsOf(cid) > 0 || lessonsDone.any { it.startsWith("$cid:") }
+
+    /** The streak as it stands today: it is lost when yesterday's quiz was missed. */
+    fun currentStreak(): Int {
+        if (lastDaily.isEmpty()) return 0
+        val today = LocalDate.now()
+        return if (lastDaily == today.toString() || lastDaily == today.minusDays(1).toString()) streak else 0
+    }
 
     fun dailyDoneToday(): Boolean = lastDaily == LocalDate.now().toString()
 

@@ -136,7 +136,7 @@ internal fun MenuTile(
 private fun StatsTile(cols: Int, rows: Int) {
     val acc2 = LocalPalette.current.accent2
     val pts = "${AppState.totalPoints()}"
-    val streak = "${AppState.streak}D"
+    val streak = "${AppState.currentStreak()}D"
     val certs = "${AppState.certs.size}"
     if (cols == 2) {
         val big = if (rows == 2) 1.5f else 1f

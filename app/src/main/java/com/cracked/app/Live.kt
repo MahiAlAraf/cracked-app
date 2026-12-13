@@ -122,12 +122,11 @@ fun Offline.runC(ctx: Context, code: String, onOut: (String) -> Unit, onDone: (I
     val libDir = prepareCHeaders(ctx) ?: return null
     val handles = try { CNative.start(code, libDir) } catch (t: Throwable) { null } ?: return null
     val pid = handles[0].toInt()
-    val stdinStream = java.io.FileOutputStream(
-        android.os.ParcelFileDescriptor.adoptFd(handles[1].toInt()).fileDescriptor
-    )
-    val outStream = java.io.FileInputStream(
-        android.os.ParcelFileDescriptor.adoptFd(handles[2].toInt()).fileDescriptor
-    )
+    // Keep the descriptor objects alive: if they were garbage collected they would close the pipes mid-run.
+    val inPfd = android.os.ParcelFileDescriptor.adoptFd(handles[1].toInt())
+    val outPfd = android.os.ParcelFileDescriptor.adoptFd(handles[2].toInt())
+    val stdinStream = java.io.FileOutputStream(inPfd.fileDescriptor)
+    val outStream = java.io.FileInputStream(outPfd.fileDescriptor)
     val session = object : LiveSession() {
         override fun send(line: String) {
             try { stdinStream.write((line + "\n").toByteArray()); stdinStream.flush() } catch (_: Throwable) {}
@@ -147,6 +146,7 @@ fun Offline.runC(ctx: Context, code: String, onOut: (String) -> Unit, onDone: (I
         session.exitCode = code0
         session.finished = true
         try { stdinStream.close(); outStream.close() } catch (_: Throwable) {}
+        try { inPfd.close(); outPfd.close() } catch (_: Throwable) {}
         onDone(code0)
     }.start()
     return session

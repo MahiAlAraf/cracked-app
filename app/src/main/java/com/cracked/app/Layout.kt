@@ -169,9 +169,14 @@ class Packed(val tiles: List<Placed>, val bands: List<Band>, val height: Float)
  * A tile that does not fit in a row slides to the next free slot, so tiles never overlap.
  * All sizes are in dp.
  */
-fun packLayout(entries: List<PageLayouts.Entry>, sections: Int, widthDp: Float, headers: Boolean): Packed {
+fun packLayout(
+    entries: List<PageLayouts.Entry>,
+    sections: Int,
+    widthDp: Float,
+    headers: Boolean,
+    unit: Float = PageLayouts.UNIT
+): Packed {
     val gap = PageLayouts.GAP
-    val unit = PageLayouts.UNIT
     val cw = (widthDp - gap) / 2f
     val tiles = ArrayList<Placed>()
     val bands = ArrayList<Band>()
@@ -226,8 +231,10 @@ fun packLayout(entries: List<PageLayouts.Entry>, sections: Int, widthDp: Float, 
 fun PageGrid(page: String, render: @Composable (key: String, cols: Int, rows: Int) -> Unit) {
     val entries = PageLayouts.entries(page)
     val sections = (PageLayouts.SECTIONS[page] ?: listOf("")).size
+    // Tiles grow with the phone's font size, so large text is not cut off.
+    val unit = PageLayouts.UNIT * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val packed = packLayout(entries, sections, maxWidth.value, false)
+        val packed = packLayout(entries, sections, maxWidth.value, false, unit)
         Box(Modifier.fillMaxWidth().height(packed.height.dp)) {
             packed.tiles.forEach { t ->
                 key(t.e.key) {
@@ -382,15 +389,16 @@ fun LayoutSandbox(
     val density = LocalDensity.current.density
     val titles = PageLayouts.SECTIONS[page] ?: listOf("")
     var live by remember(working) { mutableStateOf(working) }
-    var dragKey by remember { mutableStateOf<String?>(null) }
+    val unit = PageLayouts.UNIT * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    var dragKey by remember(page, editing) { mutableStateOf<String?>(null) }
     var finger by remember { mutableStateOf(Offset.Zero) }
     var grab by remember { mutableStateOf(Offset.Zero) }
-    var swapFrom by remember { mutableStateOf<String?>(null) }
+    var swapFrom by remember(page, editing) { mutableStateOf<String?>(null) }
     var lastMove by remember { mutableLongStateOf(0L) }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val widthDp = maxWidth.value
-        val packed = packLayout(live, titles.size, widthDp, true)
+        val packed = packLayout(live, titles.size, widthDp, true, unit)
         val packedNow by rememberUpdatedState(packed)
         val liveNow by rememberUpdatedState(live)
 
@@ -576,7 +584,7 @@ fun LayoutEditorScreen(back: () -> Unit) {
             onEditChange = { editing = it }
         ) { key, cols, rows -> HomeTile(key, cols, rows) { } }
 
-        if (editing && hidden.isNotEmpty()) {
+        if (hidden.isNotEmpty()) {
             SettingTitle("hidden tiles")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 hidden.forEach { e ->
