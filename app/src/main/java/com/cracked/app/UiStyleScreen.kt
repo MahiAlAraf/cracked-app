@@ -31,7 +31,7 @@ private fun StylePreview(def: StyleDef) {
     val outer = LocalPalette.current
     val pal = if (def.id == "cyber") cyberPalette() else outer
     CompositionLocalProvider(LocalStyle provides def, LocalPalette provides pal) {
-        val backdrop = if (def.id == "glass") {
+        val backdrop = if (def.id == "glass" || def.id == "liquid") {
             Modifier.background(Brush.linearGradient(listOf(pal.accent, pal.accent2)))
         } else {
             Modifier.background(pal.bg)

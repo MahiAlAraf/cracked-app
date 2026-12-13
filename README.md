@@ -34,9 +34,9 @@ app that stores everything on your own phone. No account, no server, no tracking
 | **Handwriting** | Turn text into handwritten pages, or let an AI solve an assignment from a photo or PDF. Export as PDF, image or Docs. |
 | **Daily quiz** | A short quiz every day, with a streak counter and a reminder notification. |
 | **Certificates** | Pass an exam and get a certificate you can download as PDF, Docs or an image. |
-| **Syllabus & cover pages** | Build a syllabus and generate assignment cover pages. |
+| **Syllabus & cover pages** | Build a syllabus and generate assignment cover pages in 11 designs, filled with your own details. |
 | **Multiple profiles** | Several people can share one phone. Each profile has its own progress and optional password. |
-| **Your look** | 10 UI styles (glass, neumorphism, cyber, brutalist and more), colour themes, fonts and a drag-and-drop home layout editor. |
+| **Your look** | 11 UI styles (Liquid Glass, glassmorphism, neumorphism, cyber, brutalist and more), colour themes, fonts and a drag-and-drop home layout editor. |
 | **Bangla & English** | The interface switches between both languages. |
 
 ## Download

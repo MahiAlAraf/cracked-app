@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -53,6 +54,11 @@ fun CoverPageScreen(back: () -> Unit) {
     var submittedTo by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date())) }
     var format by remember { mutableStateOf("DOCS") }
+    var template by remember {
+        val saved = AppState.extras["coverTemplate"] ?: "classic"
+        mutableStateOf(if (CoverTemplates.all.any { it.id == saved }) saved else "classic")
+    }
+    var thumbs by remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
 
     var logo by remember { mutableStateOf<Bitmap?>(null) }
     var logoFor by remember { mutableStateOf("") }
@@ -80,6 +86,43 @@ fun CoverPageScreen(back: () -> Unit) {
                 }
             }
         }
+    }
+
+    val ready = institution.isNotBlank() && topic.isNotBlank() && studentName.isNotBlank()
+
+    // Previews of every design, drawn from the details typed above. Redrawn shortly after typing stops.
+    val sample = CoverInfo(
+        institution.trim(), faculty.trim(), subject.trim(), topic.trim(), coverage,
+        studentName.trim(), studentId.trim(), submittedTo.trim(), date.trim()
+    )
+    LaunchedEffect(ready, sample, logo) {
+        if (!ready) {
+            thumbs = emptyMap()
+        } else {
+            kotlinx.coroutines.delay(400)
+            val usedLogo = logo
+            thumbs = withContext(Dispatchers.Default) {
+                CoverTemplates.all.associate { t -> t.id to CoverRender.bitmap(sample, usedLogo, 0.45f, t.id) }
+            }
+        }
+    }
+
+    suspend fun findLogo(wanted: String) {
+        status = "Looking for the official logo..."
+        logo = null
+        try {
+            val found = LogoFinder.find(wanted)
+            if (found != null) {
+                logo = found.bitmap
+                logoNote = "Logo found: ${found.matchedName}"
+            } else {
+                logoNote = "No official logo found online. You can pick one yourself."
+            }
+        } catch (e: Exception) {
+            logoNote = "Could not look up the logo (no internet?)."
+        }
+        logoFor = wanted
+        status = ""
     }
 
     ScreenFrame("COVER PAGE", back) {
@@ -133,34 +176,82 @@ fun CoverPageScreen(back: () -> Unit) {
             }
         }
 
-        SectionLabel("6  format")
+        SectionLabel("6  design")
+        if (!ready) {
+            BrutalBox {
+                BText("LOCKED", 14.sp, FontWeight.Black)
+                Spacer(Modifier.height(4.dp))
+                BText(
+                    "Fill in the institution, the topic and your name above. The designs open as soon as " +
+                        "those are filled, and each one shows your own details.",
+                    12.sp, FontWeight.Normal
+                )
+            }
+        } else {
+            BText("Tap a design. Each preview is drawn with your details.", 12.sp, FontWeight.Normal, color = p.dim)
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CoverTemplates.all.forEach { t ->
+                    val picked = template == t.id
+                    Column(
+                        Modifier
+                            .width(118.dp)
+                            .clickable {
+                                template = t.id
+                                AppState.extras["coverTemplate"] = t.id
+                                AppState.saveSettings()
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        val bmp = thumbs[t.id]
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(595f / 842f)
+                                .border(if (picked) 4.dp else 1.5.dp, if (picked) p.accent else p.fg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (bmp != null) {
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = t.name,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                BText("...", 14.sp, FontWeight.Bold, color = p.dim)
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        BText(t.name, 11.sp, if (picked) FontWeight.Black else FontWeight.Normal)
+                    }
+                }
+            }
+            BrutalButton("LOAD LOGO INTO THE DESIGNS", filled = false, enabled = !busy) {
+                scope.launch {
+                    busy = true
+                    findLogo(institution.trim())
+                    busy = false
+                }
+            }
+        }
+
+        SectionLabel("7  format")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("Docs", format == "DOCS") { format = "DOCS" }
             Chip("Image", format == "IMAGE") { format = "IMAGE" }
             Chip("PDF", format == "PDF") { format = "PDF" }
         }
 
-        val ready = institution.isNotBlank() && topic.isNotBlank() && studentName.isNotBlank()
         BrutalButton(if (busy) "WORKING..." else "GENERATE COVER PAGE", enabled = ready && !busy) {
             scope.launch {
                 busy = true
                 try {
                     val wanted = institution.trim()
                     if (!logoOwn && logoFor != wanted) {
-                        status = "Looking for the official logo..."
-                        logo = null
-                        try {
-                            val found = LogoFinder.find(wanted)
-                            if (found != null) {
-                                logo = found.bitmap
-                                logoNote = "Logo found: ${found.matchedName}"
-                            } else {
-                                logoNote = "No official logo found online. You can pick one yourself."
-                            }
-                        } catch (e: Exception) {
-                            logoNote = "Could not look up the logo (no internet?)."
-                        }
-                        logoFor = wanted
+                        findLogo(wanted)
                     }
                     status = "Building the cover page..."
                     val info = CoverInfo(
@@ -169,7 +260,7 @@ fun CoverPageScreen(back: () -> Unit) {
                     )
                     val usedLogo = logo
                     val built = withContext(Dispatchers.Default) {
-                        Pair(CoverRender.bitmap(info, usedLogo, 1.5f), CoverRender.file(info, usedLogo, format))
+                        Pair(CoverRender.bitmap(info, usedLogo, 1.5f, template), CoverRender.file(info, usedLogo, format, template))
                     }
                     preview = built.first
                     files = listOf(built.second)

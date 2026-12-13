@@ -5,7 +5,26 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
@@ -45,6 +64,7 @@ val UI_STYLES: List<StyleDef> = listOf(
     StyleDef("flat", "Flat Design", "Solid colour blocks. No borders and no shadows.", 8.dp, false),
     StyleDef("bento", "Bento UI", "Big rounded tiles with soft outlines.", 24.dp, false),
     StyleDef("material", "Material Design", "Cards lifted off the page with soft shadows.", 12.dp, false),
+    StyleDef("liquid", "Liquid Glass", "Clear refractive glass with bright edge light. Taps ripple like a water droplet.", 26.dp, false),
     StyleDef("cyber", "Cyberpunk", "Dark neon theme, glowing outlines and cut corners.", 4.dp, false)
 )
 
@@ -138,6 +158,57 @@ fun Modifier.styledSurface(
                 )
         }
 
+        "liquid" -> {
+            val lightBg = p.bg.luminance() > 0.5f
+            val tint = if (plain) lerp(face, p.accent, 0.12f) else face
+            val glassFace = tint.copy(alpha = if (plain) 0.30f else 0.72f)
+            this
+                .softShadow(
+                    shape, Color.Black.copy(alpha = if (lightBg) 0.20f else 0.50f),
+                    26.dp * k, 0.dp, 10.dp * k, glassFace
+                )
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (lightBg) 0.62f else 0.30f),
+                            Color.White.copy(alpha = 0.05f),
+                            tint.copy(alpha = 0.22f)
+                        )
+                    ),
+                    shape
+                )
+                .border(
+                    1.2.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 1f), Color.White.copy(alpha = 0.10f),
+                            Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.70f)
+                        )
+                    ),
+                    shape
+                )
+                .drawBehind {
+                    // The bright specular streak along the top edge and a faint one along the bottom.
+                    val top = 3.dp.toPx()
+                    drawLine(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.95f), Color.Transparent),
+                            startX = size.width * 0.10f, endX = size.width * 0.90f
+                        ),
+                        Offset(size.width * 0.10f, top), Offset(size.width * 0.90f, top),
+                        strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent),
+                            startX = size.width * 0.25f, endX = size.width * 0.75f
+                        ),
+                        Offset(size.width * 0.25f, size.height - top), Offset(size.width * 0.75f, size.height - top),
+                        strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round
+                    )
+                }
+        }
+
         "neu" -> {
             val base = if (plain) p.bg else face
             val lightBg = p.bg.luminance() > 0.5f
@@ -192,6 +263,7 @@ fun Modifier.styledBar(st: StyleDef, p: Palette, top: Boolean): Modifier {
         "clay" -> 26.dp
         "bento" -> 22.dp
         "glass" -> 20.dp
+        "liquid" -> 24.dp
         "neu" -> 20.dp
         else -> 0.dp
     }
@@ -217,6 +289,18 @@ fun Modifier.styledBar(st: StyleDef, p: Palette, top: Boolean): Modifier {
             .border(
                 1.dp,
                 Brush.linearGradient(listOf(Color.White.copy(alpha = 0.9f), Color.White.copy(alpha = 0.2f))),
+                shape
+            )
+
+        "liquid" -> this
+            .softShadow(shape, Color.Black.copy(alpha = 0.22f), 22.dp, 0.dp, dy, p.surface.copy(alpha = 0.30f))
+            .background(
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.46f), Color.White.copy(alpha = 0.06f))),
+                shape
+            )
+            .border(
+                1.2.dp,
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 1f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.6f))),
                 shape
             )
 
@@ -252,5 +336,47 @@ fun Modifier.styledBar(st: StyleDef, p: Palette, top: Boolean): Modifier {
             .background(p.surface, shape)
 
         else -> this.background(p.surface, shape)
+    }
+}
+
+
+/**
+ * Liquid Glass touch effect: rings spread from the finger like a droplet landing on water,
+ * clipped to the surface. Does nothing unless [on] is true.
+ */
+@Composable
+fun Modifier.liquidRipple(source: MutableInteractionSource, on: Boolean, corner: Dp = 26.dp): Modifier {
+    var at by remember { mutableStateOf(Offset.Zero) }
+    val t = remember { Animatable(1f) }
+    LaunchedEffect(source, on) {
+        if (on) {
+            source.interactions.collect { i ->
+                if (i is PressInteraction.Press) {
+                    at = i.pressPosition
+                    t.snapTo(0f)
+                    launch { t.animateTo(1f, tween(760, easing = LinearOutSlowInEasing)) }
+                }
+            }
+        }
+    }
+    if (!on) return this
+    return this.drawWithContent {
+        drawContent()
+        val v = t.value
+        if (v < 1f) {
+            val reach = size.maxDimension * 0.9f
+            val clip = Path().apply {
+                addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(corner.toPx())))
+            }
+            clipPath(clip) {
+                val r1 = reach * v
+                drawCircle(Color.White.copy(alpha = 0.22f * (1f - v)), r1, at)
+                drawCircle(Color.White.copy(alpha = 0.85f * (1f - v)), r1, at, style = Stroke(width = 2.4.dp.toPx() * (1f - v) + 0.6f))
+                if (v > 0.18f) {
+                    val r2 = reach * (v - 0.18f) * 0.8f
+                    drawCircle(Color.White.copy(alpha = 0.5f * (1f - v)), r2, at, style = Stroke(width = 1.6.dp.toPx() * (1f - v) + 0.5f))
+                }
+            }
+        }
     }
 }

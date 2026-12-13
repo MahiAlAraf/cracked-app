@@ -254,6 +254,13 @@ fun BrutalBox(
         label = "scale"
     )
     val tint by animateFloatAsState(if (down && calm) 1f else 0f, tween(110), label = "tint")
+    // Liquid Glass: the surface squashes like a droplet when pressed and wobbles back as it is released.
+    val liquid = st.id == "liquid"
+    val squash by animateFloatAsState(
+        if (down && liquid) 1f else 0f,
+        spring(dampingRatio = 0.3f, stiffness = Spring.StiffnessLow),
+        label = "squash"
+    )
     var glitchX by remember { mutableStateOf(0f) }
     var glitchFlash by remember { mutableStateOf(false) }
     LaunchedEffect(down) {
@@ -304,9 +311,13 @@ fun BrutalBox(
         }
         var layer = Modifier
             .offset(shift + glitchX.dp, shift)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer {
+                scaleX = scale * (1f + 0.05f * squash)
+                scaleY = scale * (1f - 0.075f * squash)
+            }
             .then(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
             .styledSurface(st, p, face, shape)
+            .liquidRipple(source, liquid, st.corner)
         if (onClick != null) {
             // Even a very quick tap plays the full press-and-release animation before the action runs.
             layer = layer.clickable(interactionSource = source, indication = null) {
@@ -414,10 +425,20 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.92f else 1f, label = "chipScale")
+    val liquid = st.id == "liquid"
+    val squash by animateFloatAsState(
+        if (pressed && liquid) 1f else 0f,
+        spring(dampingRatio = 0.3f, stiffness = Spring.StiffnessLow),
+        label = "chipSquash"
+    )
     Box(
         Modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .graphicsLayer {
+                scaleX = scale * (1f + 0.07f * squash)
+                scaleY = scale * (1f - 0.1f * squash)
+            }
             .styledSurface(st, p, fill, shape, small = true)
+            .liquidRipple(source, liquid, st.corner * 0.8f)
             .clickable(interactionSource = source, indication = null) {
                 onClick()
                 Feedback.click()
@@ -563,6 +584,19 @@ fun ScreenFrame(
             .fillMaxSize()
             .background(p.bg)
             .drawBehind {
+                if (st.id == "liquid") {
+                    // Three soft colour orbs behind the clear glass, so there is something to refract.
+                    val r = size.width * 0.85f
+                    val spots = listOf(
+                        Triple(Offset(size.width * 0.05f, size.height * 0.10f), p.accent, 0.60f),
+                        Triple(Offset(size.width * 1.00f, size.height * 0.45f), p.accent2, 0.58f),
+                        Triple(Offset(size.width * 0.20f, size.height * 0.95f), lerp(p.accent, p.accent2, 0.5f), 0.50f)
+                    )
+                    for ((center, color, a) in spots) {
+                        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = a), Color.Transparent), center, r), r, center)
+                    }
+                    return@drawBehind
+                }
                 if (st.id == "glass") {
                     // Soft colour glows behind the frosted cards.
                     val r1 = size.width * 0.9f

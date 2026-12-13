@@ -25,9 +25,9 @@ fun OnboardingScreen() {
             "Your name and email are printed on your certificates. They are saved only on this phone.",
             13.sp, FontWeight.Normal
         )
-        BrutalField(name, { name = it }, label = "full name", hint = "e.g. Sam Rahman", singleLine = true)
+        BrutalField(name, { name = it }, label = "full name", hint = "Mahi Vai", singleLine = true)
         BrutalField(
-            email, { email = it }, label = "email", hint = "you@example.com",
+            email, { email = it }, label = "email", hint = "vai Email De",
             singleLine = true, keyboard = KeyboardType.Email
         )
         BrutalButton("START", enabled = valid) { AppState.saveProfile(name.trim(), email.trim()) }

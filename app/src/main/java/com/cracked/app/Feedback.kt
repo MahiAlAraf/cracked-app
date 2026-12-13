@@ -13,10 +13,10 @@ import kotlin.math.sin
 
 /**
  * Click sound and vibration. They are two separate switches in Settings.
- * The five click sounds are generated in code (no audio files), then played through a SoundPool.
+ * The eight click sounds are generated in code (no audio files), then played through a SoundPool.
  */
 object Feedback {
-    val SOUNDS = listOf("Tick", "Pop", "Blip", "Bell", "Thud")
+    val SOUNDS = listOf("Tick", "Pop", "Blip", "Bell", "Thud", "Droplet", "Wood", "Glass")
 
     private const val RATE = 22050
     private var ctx: Context? = null
@@ -50,7 +50,10 @@ object Feedback {
             1 -> 0.08
             2 -> 0.10
             3 -> 0.30
-            else -> 0.20
+            4 -> 0.20
+            5 -> 0.16
+            6 -> 0.09
+            else -> 0.40
         }
         val n = (seconds * RATE).toInt()
         val out = ShortArray(n)
@@ -77,15 +80,33 @@ object Feedback {
                 // Thud: a dull knock. The pitch falls from 240 Hz to about 90 Hz, and a quieter
                 // second tone plus a tiny click at the start make it audible on small phone speakers
                 // (the old 110 Hz tone faded out too fast and was inaudible on most phones).
-                else -> {
+                4 -> {
                     val f = 90 + 150 * exp(-t * 25)
                     phase += 2 * PI * f / RATE
                     val body = sin(phase) + 0.45 * sin(2 * phase)
                     val click = if (t < 0.004) 0.6 else 0.0
                     (body * exp(-t * 16) + click) / 1.5
                 }
+                // Droplet: a round "bloop" whose pitch rises fast, like a drop falling into water.
+                5 -> {
+                    val f = 330 + 900 * (1 - exp(-t * 28))
+                    phase += 2 * PI * f / RATE
+                    val attack = if (t < 0.004) t / 0.004 else 1.0
+                    sin(phase) * exp(-t * 20) * attack
+                }
+                // Wood: a dry knock from a wood block. Two tones that are not harmonics of each other.
+                6 -> {
+                    val body = sin(2 * PI * 880 * t) + 0.6 * sin(2 * PI * 1420 * t) + 0.25 * sin(2 * PI * 2650 * t)
+                    body / 1.85 * exp(-t * 62)
+                }
+                // Glass: a clear high "ting" with a long shimmering tail.
+                else -> {
+                    val shimmer = 1.0 + 0.04 * sin(2 * PI * 7 * t)
+                    val ting = sin(2 * PI * 2093 * t) + 0.55 * sin(2 * PI * 3136 * t * shimmer) + 0.3 * sin(2 * PI * 4186 * t)
+                    ting / 1.85 * exp(-t * 9)
+                }
             }
-            out[i] = (v * (if (kind == 4) 0.95 else 0.6) * Short.MAX_VALUE).toInt().coerceIn(-32767, 32767).toShort()
+            out[i] = (v * (if (kind == 4) 0.95 else if (kind == 7) 0.5 else 0.6) * Short.MAX_VALUE).toInt().coerceIn(-32767, 32767).toShort()
         }
         return out
     }

@@ -79,7 +79,11 @@ object CoverRender {
             textAlign = Paint.Align.CENTER
         }
 
-    fun draw(canvas: Canvas, info: CoverInfo, logo: Bitmap?) {
+    fun draw(canvas: Canvas, info: CoverInfo, logo: Bitmap?, template: String = "classic") {
+        if (template == "classic") drawClassic(canvas, info, logo) else CoverTemplates.draw(canvas, template, info, logo)
+    }
+
+    fun drawClassic(canvas: Canvas, info: CoverInfo, logo: Bitmap?) {
         val cx = W / 2f
         canvas.drawColor(Color.WHITE)
 
@@ -173,11 +177,11 @@ object CoverRender {
         canvas.drawText("Date: ${info.date}", cx, 782f, paint(13f, serif))
     }
 
-    fun bitmap(info: CoverInfo, logo: Bitmap?, scale: Float): Bitmap {
+    fun bitmap(info: CoverInfo, logo: Bitmap?, scale: Float, template: String = "classic"): Bitmap {
         val bmp = Bitmap.createBitmap((W * scale).toInt(), (H * scale).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.scale(scale, scale)
-        draw(canvas, info, logo)
+        draw(canvas, info, logo, template)
         return bmp
     }
 
@@ -188,18 +192,25 @@ object CoverRender {
     }
 
     /** format: "DOCS", "IMAGE" or "PDF". */
-    fun file(info: CoverInfo, logo: Bitmap?, format: String): OutFile {
+    fun file(info: CoverInfo, logo: Bitmap?, format: String, template: String = "classic"): OutFile {
         val base = "Cover_Page_" + info.coverage.replace(" ", "_")
         return when (format) {
-            "DOCS" -> OutFile(
-                "$base.docx",
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                CoverDocx.build(info, logo?.let { pngBytes(it) }, logo?.let { Pair(it.width, it.height) })
-            )
+            "DOCS" -> {
+                val bytes = if (template == "classic") {
+                    CoverDocx.build(info, logo?.let { pngBytes(it) }, logo?.let { Pair(it.width, it.height) })
+                } else {
+                    // The designed pages are pictures, so the Word file holds the page as a full-page image.
+                    val page = bitmap(info, logo, 3f, template)
+                    val png = pngBytes(page)
+                    page.recycle()
+                    CoverDocx.buildImagePage(png)
+                }
+                OutFile("$base.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", bytes)
+            }
             "PDF" -> {
                 val doc = PdfDocument()
                 val page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, 1).create())
-                draw(page.canvas, info, logo)
+                draw(page.canvas, info, logo, template)
                 doc.finishPage(page)
                 val out = ByteArrayOutputStream()
                 doc.writeTo(out)
@@ -207,7 +218,7 @@ object CoverRender {
                 OutFile("$base.pdf", "application/pdf", out.toByteArray())
             }
             else -> {
-                val bmp = bitmap(info, logo, 3f)
+                val bmp = bitmap(info, logo, 3f, template)
                 val bytes = pngBytes(bmp)
                 bmp.recycle()
                 OutFile("$base.png", "image/png", bytes)
@@ -218,6 +229,54 @@ object CoverRender {
 
 /** Editable Word version of the cover page (real text, so the student can adjust it). */
 object CoverDocx {
+    /** A Word file whose single page is one full-page picture (used by the designed templates). */
+    fun buildImagePage(png: ByteArray): ByteArray {
+        val cx = 7560310L
+        val cy = 10692130L
+        val body = "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr><w:r><w:drawing>" +
+            "<wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"$cx\" cy=\"$cy\"/>" +
+            "<wp:docPr id=\"1\" name=\"Cover\"/>" +
+            "<a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">" +
+            "<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
+            "<pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
+            "<pic:nvPicPr><pic:cNvPr id=\"1\" name=\"cover.png\"/><pic:cNvPicPr/></pic:nvPicPr>" +
+            "<pic:blipFill><a:blip r:embed=\"rId1\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>" +
+            "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"$cx\" cy=\"$cy\"/></a:xfrm>" +
+            "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>" +
+            "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"
+        val document = Office.XML +
+            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" " +
+            "xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" " +
+            "xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\">" +
+            "<w:body>$body<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/>" +
+            "<w:pgMar w:top=\"0\" w:right=\"0\" w:bottom=\"0\" w:left=\"0\" w:header=\"0\" w:footer=\"0\" w:gutter=\"0\"/>" +
+            "</w:sectPr></w:body></w:document>"
+        val contentTypes = Office.XML +
+            "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
+            "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
+            "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
+            "<Default Extension=\"png\" ContentType=\"image/png\"/>" +
+            "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
+            "</Types>"
+        val rootRels = Office.XML +
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
+            "</Relationships>"
+        val docRels = Office.XML +
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
+            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/cover.png\"/>" +
+            "</Relationships>"
+        return Office.zip(
+            listOf(
+                "[Content_Types].xml" to contentTypes.toByteArray(Charsets.UTF_8),
+                "_rels/.rels" to rootRels.toByteArray(Charsets.UTF_8),
+                "word/document.xml" to document.toByteArray(Charsets.UTF_8),
+                "word/_rels/document.xml.rels" to docRels.toByteArray(Charsets.UTF_8),
+                "word/media/cover.png" to png
+            )
+        )
+    }
+
     private fun para(
         text: String,
         sizePt: Int,
