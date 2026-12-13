@@ -21,23 +21,26 @@ android {
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
-    // One permanent key (committed in this private repo) so updates install over old versions.
+    // The permanent signing key is never stored in the repository. The build server decodes it from
+    // GitHub secrets and passes its location and passwords in through environment variables.
     signingConfigs {
-        create("cracked") {
-            storeFile = file("cracked-release.jks")
-            storePassword = "crackedapp2026"
-            keyAlias = "cracked"
-            keyPassword = "crackedapp2026"
+        val keystorePath = System.getenv("KEYSTORE_FILE")
+        if (!keystorePath.isNullOrEmpty()) {
+            create("cracked") {
+                storeFile = file(keystorePath)
+                storeType = "pkcs12"
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
         }
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("cracked")
-        }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("cracked")
+            // Without the secrets (a local build) the release stays unsigned instead of using a public key.
+            signingConfig = signingConfigs.findByName("cracked")
         }
     }
 
