@@ -30,8 +30,17 @@ import androidx.compose.ui.unit.sp
 private fun StylePreview(def: StyleDef) {
     val outer = LocalPalette.current
     val pal = if (def.id == "cyber") cyberPalette() else outer
-    CompositionLocalProvider(LocalStyle provides def, LocalPalette provides pal) {
-        val backdrop = if (def.id == "glass" || def.id == "liquid") {
+    // The Liquid Glass sample gets a small glass scene of its own, so it shows the real refraction.
+    val glass = def.id == "liquid" && LiquidGlassSupport.available()
+    val scene = rememberGlassScene(pal, animate = false)
+    CompositionLocalProvider(
+        LocalStyle provides def,
+        LocalPalette provides pal,
+        LocalGlassScene provides (if (glass) scene else null)
+    ) {
+        val backdrop = if (glass) {
+            Modifier.glassBackdrop(scene)
+        } else if (def.id == "glass" || def.id == "liquid") {
             Modifier.background(Brush.linearGradient(listOf(pal.accent, pal.accent2)))
         } else {
             Modifier.background(pal.bg)

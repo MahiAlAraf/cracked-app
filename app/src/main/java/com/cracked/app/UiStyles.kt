@@ -64,7 +64,7 @@ val UI_STYLES: List<StyleDef> = listOf(
     StyleDef("flat", "Flat Design", "Solid colour blocks. No borders and no shadows.", 8.dp, false),
     StyleDef("bento", "Bento UI", "Big rounded tiles with soft outlines.", 24.dp, false),
     StyleDef("material", "Material Design", "Cards lifted off the page with soft shadows.", 12.dp, false),
-    StyleDef("liquid", "Liquid Glass", "Clear refractive glass with bright edge light. Taps ripple like a water droplet.", 26.dp, false),
+    StyleDef("liquid", "Liquid Glass", "Ray-traced glass that bends the light behind it, with a bright rim. Press it and it swells under your finger. Full effect on Android 13 and newer.", 26.dp, false),
     StyleDef("cyber", "Cyberpunk", "Dark neon theme, glowing outlines and cut corners.", 4.dp, false)
 )
 
@@ -93,7 +93,7 @@ fun cyberPalette(): Palette = Palette(
 )
 
 /** Draws [shape] filled with [fill], with a blurred shadow behind it. Used by the soft styles. */
-private fun Modifier.softShadow(
+internal fun Modifier.softShadow(
     shape: Shape,
     shadowColor: Color,
     blur: Dp,
@@ -123,7 +123,9 @@ fun Modifier.styledSurface(
     p: Palette,
     face: Color,
     shape: Shape,
-    small: Boolean = false
+    small: Boolean = false,
+    /** Touch source of the element, so Liquid Glass can follow the finger. Other styles ignore it. */
+    source: MutableInteractionSource? = null
 ): Modifier {
     val plain = face == p.surface
     val k = if (small) 0.45f else 1f
@@ -158,56 +160,7 @@ fun Modifier.styledSurface(
                 )
         }
 
-        "liquid" -> {
-            val lightBg = p.bg.luminance() > 0.5f
-            val tint = if (plain) lerp(face, p.accent, 0.12f) else face
-            val glassFace = tint.copy(alpha = if (plain) 0.30f else 0.72f)
-            this
-                .softShadow(
-                    shape, Color.Black.copy(alpha = if (lightBg) 0.20f else 0.50f),
-                    26.dp * k, 0.dp, 10.dp * k, glassFace
-                )
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = if (lightBg) 0.62f else 0.30f),
-                            Color.White.copy(alpha = 0.05f),
-                            tint.copy(alpha = 0.22f)
-                        )
-                    ),
-                    shape
-                )
-                .border(
-                    1.2.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 1f), Color.White.copy(alpha = 0.10f),
-                            Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.70f)
-                        )
-                    ),
-                    shape
-                )
-                .drawBehind {
-                    // The bright specular streak along the top edge and a faint one along the bottom.
-                    val top = 3.dp.toPx()
-                    drawLine(
-                        Brush.horizontalGradient(
-                            listOf(Color.Transparent, Color.White.copy(alpha = 0.95f), Color.Transparent),
-                            startX = size.width * 0.10f, endX = size.width * 0.90f
-                        ),
-                        Offset(size.width * 0.10f, top), Offset(size.width * 0.90f, top),
-                        strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        Brush.horizontalGradient(
-                            listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent),
-                            startX = size.width * 0.25f, endX = size.width * 0.75f
-                        ),
-                        Offset(size.width * 0.25f, size.height - top), Offset(size.width * 0.75f, size.height - top),
-                        strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round
-                    )
-                }
-        }
+        "liquid" -> this.liquidGlassSurface(p, face, shape, plain, k, source)
 
         "neu" -> {
             val base = if (plain) p.bg else face
@@ -292,17 +245,7 @@ fun Modifier.styledBar(st: StyleDef, p: Palette, top: Boolean): Modifier {
                 shape
             )
 
-        "liquid" -> this
-            .softShadow(shape, Color.Black.copy(alpha = 0.22f), 22.dp, 0.dp, dy, p.surface.copy(alpha = 0.30f))
-            .background(
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.46f), Color.White.copy(alpha = 0.06f))),
-                shape
-            )
-            .border(
-                1.2.dp,
-                Brush.linearGradient(listOf(Color.White.copy(alpha = 1f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.6f))),
-                shape
-            )
+        "liquid" -> this.liquidGlassBar(p, shape, dy.value)
 
         "neu" -> {
             val lightBg = p.bg.luminance() > 0.5f
@@ -341,11 +284,83 @@ fun Modifier.styledBar(st: StyleDef, p: Palette, top: Boolean): Modifier {
 
 
 /**
+ * The earlier Liquid Glass drawing: a frosted, tinted surface with a bright edge. It is what phones
+ * older than Android 13 get, and what the style falls back to if the glass shader ever fails.
+ */
+internal fun Modifier.legacyLiquidSurface(p: Palette, face: Color, shape: Shape, plain: Boolean, k: Float): Modifier {
+    val lightBg = p.bg.luminance() > 0.5f
+    val tint = if (plain) lerp(face, p.accent, 0.12f) else face
+    val glassFace = tint.copy(alpha = if (plain) 0.30f else 0.72f)
+    return this
+        .softShadow(
+            shape, Color.Black.copy(alpha = if (lightBg) 0.20f else 0.50f),
+            26.dp * k, 0.dp, 10.dp * k, glassFace
+        )
+        .background(
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (lightBg) 0.62f else 0.30f),
+                    Color.White.copy(alpha = 0.05f),
+                    tint.copy(alpha = 0.22f)
+                )
+            ),
+            shape
+        )
+        .border(
+            1.2.dp,
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 1f), Color.White.copy(alpha = 0.10f),
+                    Color.White.copy(alpha = 0.04f), Color.White.copy(alpha = 0.70f)
+                )
+            ),
+            shape
+        )
+        .drawBehind {
+            // The bright specular streak along the top edge and a faint one along the bottom.
+            val top = 3.dp.toPx()
+            drawLine(
+                Brush.horizontalGradient(
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.95f), Color.Transparent),
+                    startX = size.width * 0.10f, endX = size.width * 0.90f
+                ),
+                Offset(size.width * 0.10f, top), Offset(size.width * 0.90f, top),
+                strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round
+            )
+            drawLine(
+                Brush.horizontalGradient(
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent),
+                    startX = size.width * 0.25f, endX = size.width * 0.75f
+                ),
+                Offset(size.width * 0.25f, size.height - top), Offset(size.width * 0.75f, size.height - top),
+                strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round
+            )
+        }
+}
+
+/** The earlier Liquid Glass bar drawing; see [legacyLiquidSurface]. */
+internal fun Modifier.legacyLiquidBar(p: Palette, shape: Shape, dy: Dp): Modifier {
+    return this
+        .softShadow(shape, Color.Black.copy(alpha = 0.22f), 22.dp, 0.dp, dy, p.surface.copy(alpha = 0.30f))
+        .background(
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.46f), Color.White.copy(alpha = 0.06f))),
+            shape
+        )
+        .border(
+            1.2.dp,
+            Brush.linearGradient(listOf(Color.White.copy(alpha = 1f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.6f))),
+            shape
+        )
+}
+
+/**
  * Liquid Glass touch effect: rings spread from the finger like a droplet landing on water,
- * clipped to the surface. Does nothing unless [on] is true.
+ * clipped to the surface. Does nothing unless [wanted] is true and the glass scene is not running.
  */
 @Composable
-fun Modifier.liquidRipple(source: MutableInteractionSource, on: Boolean, corner: Dp = 26.dp): Modifier {
+fun Modifier.liquidRipple(source: MutableInteractionSource, wanted: Boolean, corner: Dp = 26.dp): Modifier {
+    // The real glass has its own press response; the droplet rings are only for the fallback look.
+    val on = wanted && LocalGlassScene.current == null
     var at by remember { mutableStateOf(Offset.Zero) }
     val t = remember { Animatable(1f) }
     LaunchedEffect(source, on) {

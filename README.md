@@ -36,7 +36,7 @@ app that stores everything on your own phone. No account, no server, no tracking
 | **Certificates** | Pass an exam and get a certificate you can download as PDF, Docs or an image. |
 | **Syllabus & cover pages** | Build a syllabus and generate assignment cover pages in 11 designs, filled with your own details. |
 | **Multiple profiles** | Several people can share one phone. Each profile has its own progress and optional password. |
-| **Your look** | 11 UI styles (Liquid Glass, glassmorphism, neumorphism, cyber, brutalist and more), colour themes, fonts and a drag-and-drop home layout editor. |
+| **Your look** | 11 UI styles (ray-traced Liquid Glass, glassmorphism, neumorphism, cyber, brutalist and more), colour themes, fonts and a drag-and-drop home layout editor. |
 | **Bangla & English** | The interface switches between both languages. |
 
 ## Download
@@ -73,6 +73,14 @@ three repository secrets (Settings → Secrets and variables → Actions):
 | `KEYSTORE_BASE64` | Your `.jks` / PKCS12 keystore, base64-encoded |
 | `KEYSTORE_PASSWORD` | The keystore (and key) password |
 | `KEY_ALIAS` | The key alias |
+
+## Liquid Glass
+
+The Liquid Glass style draws every card, button, chip, bar and the dock as a thick curved slab of glass that
+bends the colour backdrop behind it, with a bright rim and a highlight that follows your finger. It is an AGSL
+shader, so the full effect needs **Android 13 or newer**. On Android 10 to 12 (or if the shader ever fails) the
+style falls back to the earlier frosted-glass look. Credit: the glass model comes from
+[liquid / glass](https://zerowing.in/glass/) by zerowing (MIT), see [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
 
 ## AI setup
 

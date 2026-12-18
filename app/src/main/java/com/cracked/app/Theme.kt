@@ -316,7 +316,7 @@ fun BrutalBox(
                 scaleY = scale * (1f - 0.075f * squash)
             }
             .then(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-            .styledSurface(st, p, face, shape)
+            .styledSurface(st, p, face, shape, source = source)
             .liquidRipple(source, liquid, st.corner)
         if (onClick != null) {
             // Even a very quick tap plays the full press-and-release animation before the action runs.
@@ -437,7 +437,7 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
                 scaleX = scale * (1f + 0.07f * squash)
                 scaleY = scale * (1f - 0.1f * squash)
             }
-            .styledSurface(st, p, fill, shape, small = true)
+            .styledSurface(st, p, fill, shape, small = true, source = source)
             .liquidRipple(source, liquid, st.corner * 0.8f)
             .clickable(interactionSource = source, indication = null) {
                 onClick()
@@ -579,11 +579,14 @@ fun ScreenFrame(
 ) {
     val p = LocalPalette.current
     val st = LocalStyle.current
+    // While the glass scene runs, the app paints one shared backdrop behind every screen instead.
+    val onGlassScene = st.id == "liquid" && LocalGlassScene.current != null
     Column(
         Modifier
             .fillMaxSize()
-            .background(p.bg)
+            .then(if (onGlassScene) Modifier else Modifier.background(p.bg))
             .drawBehind {
+                if (onGlassScene) return@drawBehind
                 if (st.id == "liquid") {
                     // Three soft colour orbs behind the clear glass, so there is something to refract.
                     val r = size.width * 0.85f

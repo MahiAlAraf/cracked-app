@@ -69,7 +69,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             CrackedTheme(themeId, styleId) {
-                CrackedApp(openDailyRequest) { openDailyRequest = false }
+                GlassRoot {
+                    CrackedApp(openDailyRequest) { openDailyRequest = false }
+                }
             }
         }
     }
@@ -162,7 +164,7 @@ fun CrackedApp(openDaily: Boolean, consumeDaily: () -> Unit) {
         Column(
             Modifier
                 .fillMaxSize()
-                .background(p.bg)
+                .then(if (LocalGlassScene.current != null) Modifier else Modifier.background(p.bg))
                 .systemBarsPadding()
                 .imePadding()
         ) {
