@@ -369,25 +369,20 @@ object CertRender {
             y += 23f
         }
 
-        // Left block: the completion date and the holder's email. Right block: the Cracked signature.
-        val dateText = SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(Date(c.issuedMillis))
-        val script = paint(46f, BLACK, Fonts.script)
-        fitSize(script, dateText, 182f, 20f)
-        canvas.drawText(dateText, 185f, 764f, script)
+        // Left block: plain "Email:" and "Date:" lines. Right block: the Cracked signature.
+        val dateText = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date(c.issuedMillis))
+        val plain = paint(14f, GREY, Fonts.poppinsRegular)
+        val emailLine = "Email: " + holderEmail(c)
+        fitSize(plain, emailLine, 260f, 8f)
+        canvas.drawText(emailLine, 184f, 798f, plain)
+        canvas.drawText("Date: $dateText", 184f, 821f, paint(plain.textSize.coerceAtMost(14f), GREY, Fonts.poppinsRegular))
         canvas.drawText("Cracked", 463f, 764f, paint(46f, BLACK, Fonts.script))
         val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = RULE
             strokeWidth = 1.6f
         }
-        canvas.drawLine(185f, 774.5f, 370f, 774.5f, rule)
         canvas.drawLine(462f, 774.5f, 648f, 774.5f, rule)
-        val emailPaint = paint(14.8f, BLACK, Fonts.robotoBold)
-        val email = holderEmail(c)
-        fitSize(emailPaint, email, 190f, 8f)
-        canvas.drawText(email, 184f, 798f, emailPaint)
         canvas.drawText("Cracked Learning", 463f, 798f, paint(14.8f, BLACK, Fonts.poppinsBold))
-        val fine = paint(10.5f, GREY, Fonts.robotoRegular)
-        canvas.drawText("Date of Completion", 184f, 819f, fine)
         canvas.drawText("Course Authority", 463f, 819f, paint(12f, GREY, Fonts.poppinsRegular))
         canvas.restore()
     }
