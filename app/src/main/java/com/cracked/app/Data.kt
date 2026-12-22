@@ -90,6 +90,10 @@ object AppState {
     val extras = mutableStateMapOf<String, String>()
     var avatarPath by mutableStateOf("")
     var avatarVersion by mutableIntStateOf(0)
+    /** Whether the uploaded signature image is used on certificates (otherwise the name is written in script). */
+    var sigEnabled by mutableStateOf(false)
+    /** Changes whenever the signature image is replaced or removed, so previews redraw. */
+    var sigVersion by mutableIntStateOf(0)
     var notifyOn by mutableStateOf(true)
     var notifyHour by mutableIntStateOf(18)
     /** Which AI provider is active: anthropic, openai, gemini or custom. */
@@ -127,6 +131,8 @@ object AppState {
         extras.clear()
         avatarPath = ""
         avatarVersion += 1
+        sigEnabled = false
+        sigVersion += 1
         solved.clear()
         lessonsDone.clear()
         points.clear()
@@ -150,6 +156,8 @@ object AppState {
         email = p.getString("email", "") ?: ""
         themeId = p.getString("theme", null) ?: (if (p.contains("dark") && p.getBoolean("dark", false)) "noir" else "paper")
         avatarPath = p.getString("avatarPath", "") ?: ""
+        sigEnabled = p.getBoolean("sigOn", false)
+        sigVersion += 1
         lang = p.getString("lang", "en") ?: "en"
         soundOn = p.getBoolean("soundOn", false)
         soundId = p.getInt("soundId", 0)
@@ -224,6 +232,7 @@ object AppState {
         e.putString("email", email)
         e.putString("theme", themeId)
         e.putString("avatarPath", avatarPath)
+        e.putBoolean("sigOn", sigEnabled)
         e.putString("lang", lang)
         e.putString("fontId", fontId)
         e.putString("uiStyle", uiStyle)

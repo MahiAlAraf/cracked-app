@@ -188,6 +188,7 @@ object Accounts {
         if (registry?.getString("active", null) == id) registry?.edit()?.remove("active")?.apply()
         ctx.deleteSharedPreferences(AppState.prefsNameOf(id))
         java.io.File(ctx.filesDir, "avatar_$id.jpg").delete()
+        java.io.File(ctx.filesDir, "signature_$id.png").delete()
     }
 }
 

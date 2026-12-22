@@ -207,6 +207,25 @@ object CertRender {
         return if (current.isNotEmpty() && AppState.certs.any { it.id == c.id }) current else c.email
     }
 
+    private var sigCache: Triple<String, Long, Bitmap?>? = null
+
+    /** The uploaded signature for this certificate, when the holder turned it on. Null means "write the name in script". */
+    private fun signatureBitmap(c: Certificate): Bitmap? {
+        if (!AppState.sigEnabled || AppState.certs.none { it.id == c.id }) return null
+        val ctx = Fonts.appContext() ?: return null
+        val f = signatureFile(ctx)
+        if (!f.exists()) return null
+        val cached = sigCache
+        if (cached != null && cached.first == f.absolutePath && cached.second == f.lastModified()) return cached.third
+        val bmp = try {
+            BitmapFactory.decodeFile(f.absolutePath)
+        } catch (e: Exception) {
+            null
+        }
+        sigCache = Triple(f.absolutePath, f.lastModified(), bmp)
+        return bmp
+    }
+
     private fun drawSheet(canvas: Canvas) {
         canvas.drawColor(Color.WHITE)
         val navy = fill(NAVY)
@@ -369,13 +388,36 @@ object CertRender {
             y += 23f
         }
 
-        // Left block: plain "Email:" and "Date:" lines. Right block: the Cracked signature.
-        val dateText = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date(c.issuedMillis))
-        val plain = paint(14f, GREY, Fonts.poppinsRegular)
-        val emailLine = "Email: " + holderEmail(c)
-        fitSize(plain, emailLine, 260f, 8f)
-        canvas.drawText(emailLine, 184f, 798f, plain)
-        canvas.drawText("Date: $dateText", 184f, 821f, paint(plain.textSize.coerceAtMost(14f), GREY, Fonts.poppinsRegular))
+        // Left block: the holder's signature (an uploaded image, or the name in script), the email and the date.
+        val sig = signatureBitmap(c)
+        if (sig != null) {
+            val scale = minOf(185f / sig.width, 54f / sig.height)
+            val w = sig.width * scale
+            val h = sig.height * scale
+            val dst = RectF(185f, 768f - h, 185f + w, 768f)
+            canvas.drawBitmap(sig, null, dst, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        } else {
+            val nameScript = paint(44f, BLACK, Fonts.script)
+            val signName = holderName(c)
+            fitSize(nameScript, signName, 182f, 16f)
+            canvas.drawText(signName, 185f, 762f, nameScript)
+        }
+        val leftRule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = RULE
+            strokeWidth = 1.6f
+        }
+        canvas.drawLine(185f, 774.5f, 370f, 774.5f, leftRule)
+        val emailPaint = paint(14.8f, BLACK, Fonts.poppinsBold)
+        val email = holderEmail(c)
+        fitSize(emailPaint, email, 260f, 8f)
+        canvas.drawText(email, 184f, 798f, emailPaint)
+        val label = paint(11f, BLACK, Fonts.poppinsBold)
+        val dateLabel = "Certified Date:"
+        canvas.drawText(dateLabel, 184f, 819f, label)
+        val dateText = SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(Date(c.issuedMillis))
+        canvas.drawText(dateText, 184f + label.measureText(dateLabel) + 4f, 819f, paint(11f, BLACK, Fonts.poppinsRegular))
+
+        // Right block: the Cracked signature.
         canvas.drawText("Cracked", 463f, 764f, paint(46f, BLACK, Fonts.script))
         val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = RULE

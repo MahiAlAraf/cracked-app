@@ -53,6 +53,8 @@ fun ProfileScreen(back: () -> Unit) {
             }
         }
 
+        SignatureSection { msg = it }
+
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatBox("POINTS", "${AppState.totalPoints()}", Modifier.weight(1f))
             StatBox("STREAK", "${AppState.currentStreak()}D", Modifier.weight(1f))

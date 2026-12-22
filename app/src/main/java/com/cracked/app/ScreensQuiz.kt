@@ -222,7 +222,7 @@ private fun CertCard(c: Certificate) {
     val scope = rememberCoroutineScope()
     val p = LocalPalette.current
     var status by remember { mutableStateOf("") }
-    val preview = remember(c.id) { CertRender.bitmap(c, 1f).asImageBitmap() }
+    val preview = remember(c.id, AppState.sigEnabled, AppState.sigVersion, AppState.name, AppState.email) { CertRender.bitmap(c, 1f).asImageBitmap() }
     val date = SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(Date(c.issuedMillis))
 
     BrutalBox {

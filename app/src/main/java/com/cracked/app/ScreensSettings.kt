@@ -116,12 +116,14 @@ fun SettingsScreen(back: (() -> Unit)?, openAi: () -> Unit, openLayout: () -> Un
                     }
                 }
 
+                SignatureSection { msg = it }
+
                 SettingTitle("details")
                 BrutalField(name, { name = it }, label = "name", singleLine = true)
                 BrutalField(email, { email = it }, label = "email", singleLine = true)
                 if (email.isNotBlank() && !isValidEmail(email)) BText(EMAIL_ERROR, 12.sp, FontWeight.Bold)
                 LocationPicker(location, { location = it }) { msg = it }
-                Note("Changes apply to new certificates. Issued ones keep their name.")
+                Note("Changes apply to all your certificates, including ones already issued.")
                 BrutalButton("SAVE PROFILE") {
                     if (name.isNotBlank() && isValidEmail(email)) {
                         AppState.saveProfile(name.trim(), email.trim())
