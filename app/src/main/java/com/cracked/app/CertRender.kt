@@ -3,12 +3,14 @@ package com.cracked.app
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import androidx.core.graphics.PathParser
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -35,6 +37,8 @@ object CertRender {
     private const val GRID_W = 1152f
     private const val GRID_H = 864f
 
+    /** Colour of the language logo in the corner cut-out. */
+    private val LOGO = Color.parseColor("#FF13233C")
     private val NAVY = Color.parseColor("#FF132144")
     private val BLACK = Color.parseColor("#FF0A0A0A")
     private val GREY = Color.parseColor("#FF6E6E6E")
@@ -157,21 +161,26 @@ object CertRender {
 
     internal fun bodyText(c: Certificate): String =
         "For successfully completing the comprehensive examination and demonstrating mastery in the " +
-            "${courseTitle(c)} with a qualifying score of ${c.scorePercent}%."
+            "${courseTitle(c)} with ${c.scorePercent}% qualification score."
 
-    private val logoCache = HashMap<String, Bitmap?>()
+    private val logoCache = HashMap<String, Path?>()
 
-    /** The language's logo from assets/langlogos, or null when the app has none for it. */
-    private fun logoFor(courseId: String): Bitmap? {
+    /**
+     * The language's logo as a single-colour outline, read from assets/langlogos/svg/<id>.svg (traced from the
+     * logo PNG of the same name, 256 x 256 view box). Null when the app has no logo for the language.
+     */
+    private fun logoFor(courseId: String): Path? {
         val base = baseLanguageId(courseId)
         if (logoCache.containsKey(base)) return logoCache[base]
-        val bmp = try {
-            Fonts.appContext()?.assets?.open("langlogos/$base.png")?.use { BitmapFactory.decodeStream(it) }
+        val path = try {
+            val svg = Fonts.appContext()?.assets?.open("langlogos/svg/$base.svg")?.use { it.readBytes().toString(Charsets.UTF_8) }
+            val d = svg?.let { Regex(" d=\"([^\"]+)\"").find(it)?.groupValues?.get(1) }
+            if (d == null) null else PathParser.createPathFromPathData(d)
         } catch (e: Exception) {
             null
         }
-        logoCache[base] = bmp
-        return bmp
+        logoCache[base] = path
+        return path
     }
 
     private fun monogram(base: String): String = when (base) {
@@ -183,6 +192,20 @@ object CertRender {
     }
 
     // ---- drawing --------------------------------------------------------------------------------
+
+    /**
+     * The name on the certificate is the profile's current name, so a changed or corrected name shows on
+     * certificates earned earlier too. A certificate that is not in the open profile keeps its saved name.
+     */
+    private fun holderName(c: Certificate): String {
+        val current = AppState.name.trim()
+        return if (current.isNotEmpty() && AppState.certs.any { it.id == c.id }) current else c.holder
+    }
+
+    private fun holderEmail(c: Certificate): String {
+        val current = AppState.email.trim()
+        return if (current.isNotEmpty() && AppState.certs.any { it.id == c.id }) current else c.email
+    }
 
     private fun drawSheet(canvas: Canvas) {
         canvas.drawColor(Color.WHITE)
@@ -225,11 +248,16 @@ object CertRender {
         val box = RectF(1032f, 16f, 1116f, 100f)
         val logo = logoFor(c.courseId)
         if (logo != null) {
-            canvas.drawBitmap(logo, null, box, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            val scaled = Path(logo)
+            val m = Matrix()
+            m.setScale(box.width() / 256f, box.height() / 256f)
+            m.postTranslate(box.left, box.top)
+            scaled.transform(m)
+            canvas.drawPath(scaled, fill(LOGO))
             return
         }
         // No logo file for this language: a navy tile with its short name.
-        canvas.drawRoundRect(box, 18f, 18f, fill(NAVY))
+        canvas.drawRoundRect(box, 18f, 18f, fill(LOGO))
         val text = monogram(baseLanguageId(c.courseId))
         val p = paint(40f, Color.WHITE, Fonts.robotoBold, 0f, Paint.Align.CENTER)
         fitSize(p, text, 66f, 14f)
@@ -329,7 +357,7 @@ object CertRender {
         val small = paint(16.5f, BLACK, Fonts.robotoRegular)
         canvas.drawText("THIS IS", 184f, 469f, small)
         canvas.drawText("PROUDLY PRESENTED TO", 184f, 493f, small)
-        val name = c.holder.uppercase()
+        val name = holderName(c).uppercase()
         val namePaint = paint(63f, NAVY, Fonts.robotoBold)
         fitSize(namePaint, name, 700f, 26f)
         canvas.drawText(name, 183f, 571f, namePaint)
@@ -341,25 +369,26 @@ object CertRender {
             y += 23f
         }
 
-        // Signatures.
-        val leftScript = "Cracked Engineering"
+        // Left block: the completion date and the holder's email. Right block: the Cracked signature.
+        val dateText = SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(Date(c.issuedMillis))
         val script = paint(46f, BLACK, Fonts.script)
-        fitSize(script, leftScript, 182f, 20f)
-        canvas.drawText(leftScript, 185f, 764f, script)
-        canvas.drawText("Cracked", 463f, 764f, script)
+        fitSize(script, dateText, 182f, 20f)
+        canvas.drawText(dateText, 185f, 764f, script)
+        canvas.drawText("Cracked", 463f, 764f, paint(46f, BLACK, Fonts.script))
         val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = RULE
             strokeWidth = 1.6f
         }
         canvas.drawLine(185f, 774.5f, 370f, 774.5f, rule)
         canvas.drawLine(462f, 774.5f, 648f, 774.5f, rule)
-        val role = paint(14.8f, BLACK, Fonts.robotoBold)
-        canvas.drawText("Director of Engineering", 184f, 798f, role)
-        canvas.drawText("Lead Instructor / Examiner", 463f, 798f, role)
+        val emailPaint = paint(14.8f, BLACK, Fonts.robotoBold)
+        val email = holderEmail(c)
+        fitSize(emailPaint, email, 190f, 8f)
+        canvas.drawText(email, 184f, 798f, emailPaint)
+        canvas.drawText("Cracked Learning", 463f, 798f, paint(14.8f, BLACK, Fonts.poppinsBold))
         val fine = paint(10.5f, GREY, Fonts.robotoRegular)
-        val month = SimpleDateFormat("MMM, yyyy", Locale.ENGLISH).format(Date(c.issuedMillis))
-        canvas.drawText("Date: $month", 184f, 819f, fine)
-        canvas.drawText("Validation Seen", 463f, 819f, fine)
+        canvas.drawText("Date of Completion", 184f, 819f, fine)
+        canvas.drawText("Course Authority", 463f, 819f, paint(12f, GREY, Fonts.poppinsRegular))
         canvas.restore()
     }
 

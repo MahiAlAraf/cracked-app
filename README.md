@@ -34,6 +34,8 @@ app that stores everything on your own phone. No account, no server, no tracking
 | **Handwriting** | Turn text into handwritten pages, or let an AI solve an assignment from a photo or PDF. Export as PDF, image or Docs. |
 | **Daily quiz** | A short quiz every day, with a streak counter and a reminder notification. |
 | **Certificates** | Pass an exam and get a certificate you can download as PDF, Docs or an image. |
+
+Certificates are drawn from the saved record each time, so updating the app re-draws earlier certificates in the current design. Saved data is migrated additively on launch (`DataMigration`) and is never deleted by an update. Signing keys, keystores and tokens are never stored in git; they come from CI secrets only.
 | **Syllabus & cover pages** | Build a syllabus and generate assignment cover pages in 11 designs, filled with your own details. |
 | **Multiple profiles** | Several people can share one phone. Each profile has its own progress and optional password. |
 | **Your look** | 11 UI styles (ray-traced Liquid Glass, glassmorphism, neumorphism, cyber, brutalist and more), colour themes, fonts and a drag-and-drop home layout editor. |
