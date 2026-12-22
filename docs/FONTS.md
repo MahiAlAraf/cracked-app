@@ -8,6 +8,7 @@ Used for certificates and cover pages (`app/src/main/assets/fonts`). All are fre
 | oldstandard_*.ttf | Old Standard TT | SIL OFL 1.1 | Course title |
 | cinzel.ttf | Cinzel | SIL OFL 1.1 | Headings |
 | greatvibes.ttf | Great Vibes | SIL OFL 1.1 | Recipient name |
+| roboto_regular.ttf, roboto_bold.ttf | Roboto (static Regular 400 and Bold 700, cut from the variable roboto.ttf) | SIL OFL 1.1 | Certificate text |
 
 Sources: https://github.com/google/fonts (ofl/ and apache/ directories).
 

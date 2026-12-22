@@ -37,7 +37,7 @@ fun PracticeScreen(cid: String, li: Int, back: () -> Unit) {
         if (!done) {
             val q = lesson.problems[idx]
             val last = idx == lesson.problems.lastIndex
-            BText("PROBLEM ${idx + 1} OF ${lesson.problems.size}  |  ${lesson.points} PTS  |  ONE ATTEMPT", 12.sp)
+            BText("PROBLEM ${idx + 1} OF ${lesson.problems.size}  |  ${lesson.points} PTS", 12.sp)
             key(idx) {
                 // Read once when this problem appears, so answering it does not swap the view mid-way.
                 val earlier = remember { AppState.attemptOf(cid, li, idx) }

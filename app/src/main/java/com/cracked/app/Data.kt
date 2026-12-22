@@ -142,6 +142,7 @@ object AppState {
         val p = context.getSharedPreferences(prefsNameOf(id), Context.MODE_PRIVATE)
         prefs = p
         profileId = id
+        DataMigration.run(p)
         fontId = p.getString("fontId", "poppins") ?: "poppins"
         uiStyle = p.getString("uiStyle", "brutal") ?: "brutal"
         layoutSpec = p.getString("layoutSpec", "") ?: ""
@@ -187,21 +188,7 @@ object AppState {
         // Problems solved before attempts were tracked count as locked-correct.
         for (k in solved) if (!attempts.containsKey(k)) attempts[k] = "1|"
         certs.clear()
-        val ca = safeArr(p.getString("certs", "[]"))
-        for (i in 0 until ca.length()) {
-            try {
-                val o = ca.getJSONObject(i)
-                certs.add(
-                    Certificate(
-                        o.getString("id"), o.getString("courseId"), o.getString("courseName"),
-                        o.getString("holder"), o.getString("email"), o.getInt("score"),
-                        o.getLong("issued"), o.optString("citation", "")
-                    )
-                )
-            } catch (e: Exception) {
-                // Skip one damaged certificate and keep the rest.
-            }
-        }
+        certs.addAll(DataMigration.parseCerts(p.getString("certs", null)))
         avatarVersion += 1
     }
 

@@ -26,6 +26,9 @@ object Fonts {
         ctx = context.applicationContext
     }
 
+    /** The application context, for drawing code that needs to read assets (certificate logos). Null before [init]. */
+    fun appContext(): Context? = ctx
+
     private fun family(c: Context, file: String): FontFamily =
         FontFamily.Builder(Font.Builder(c.assets, "fonts/$file").build()).build()
 
@@ -57,6 +60,10 @@ object Fonts {
     val standardBold: Typeface get() = load("oldstandard_bold.ttf", "hindsiliguri_bold.ttf", timesBold)
     val script: Typeface get() = load("greatvibes.ttf", "tirobangla_italic.ttf", timesItalic)
     val heading: Typeface get() = load("cinzel.ttf", "hindsiliguri_bold.ttf", timesRegular)
+
+    /** Roboto (SIL OFL 1.1), static Regular and Bold cut from the bundled variable font. Used by the certificate. */
+    val robotoRegular: Typeface get() = load("roboto_regular.ttf", "hindsiliguri_regular.ttf", Typeface.SANS_SERIF)
+    val robotoBold: Typeface get() = load("roboto_bold.ttf", "hindsiliguri_bold.ttf", Typeface.DEFAULT_BOLD)
 
     val poppinsRegular: Typeface get() = load("poppins_regular.ttf", "hindsiliguri_regular.ttf", Typeface.SANS_SERIF)
     val poppinsMedium: Typeface get() = load("poppins_medium.ttf", "hindsiliguri_regular.ttf", Typeface.SANS_SERIF)

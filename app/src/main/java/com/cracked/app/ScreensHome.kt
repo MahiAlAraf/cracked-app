@@ -59,7 +59,9 @@ internal fun MenuTile(
 ) {
     val outer = LocalPalette.current
     val st = LocalStyle.current
-    val odd = (number.filter { it.isDigit() }.toIntOrNull() ?: 0) % 2 == 1
+    // A numbered badge ("num:3") always keeps the same colour; only the old numbered tiles alternate.
+    val numbered = number.startsWith("num:")
+    val odd = !numbered && (number.filter { it.isDigit() }.toIntOrNull() ?: 0) % 2 == 1
     val tint = if (odd) outer.accent else outer.accent2
     val onTint = if (odd) outer.onAccent else outer.onAccent2
     val wide = !fixed || (cols == 2 && rows == 1)
@@ -77,6 +79,14 @@ internal fun MenuTile(
         fun mark(box: androidx.compose.ui.unit.Dp, ic: androidx.compose.ui.unit.Dp) {
             if (number.startsWith("lang:")) {
                 LangMark(number.removePrefix("lang:"))
+            } else if (numbered) Box(
+                Modifier
+                    .size(box)
+                    .styledSurface(st, outer, if (filled) outer.surface else tint, st.shape(0.9f), small = true),
+                contentAlignment = Alignment.Center
+            ) {
+                // The problem's position in the list, in the same bold type as the card titles.
+                BText(number.removePrefix("num:"), (box.value * 0.5f).sp, FontWeight.Black, color = if (filled) outer.fg else onTint)
             } else Box(
                 Modifier
                     .size(box)
@@ -327,7 +337,7 @@ fun ProblemsScreen(id: String, go: (Nav) -> Unit, back: () -> Unit) {
         c.lessons.forEachIndexed { i, lesson ->
             val solved = AppState.solvedCount(id, i)
             MenuTile(
-                "problem", lesson.title.uppercase(),
+                "num:${i + 1}", lesson.title.uppercase(),
                 "${AppState.attemptedCount(id, i)}/${lesson.problems.size} ANSWERED  |  $solved CORRECT  |  ${lesson.points} PTS EACH"
             ) { go(Nav.Practice(id, i)) }
         }

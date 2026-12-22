@@ -1,11 +1,12 @@
 package com.cracked.app
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import java.io.ByteArrayOutputStream
@@ -15,23 +16,54 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Certificate of completion, 842 x 595 points (A4 landscape).
- * Light sheet with a navy and gold ribbon, a navy corner, a script name and a gold seal.
- * The certificate is always written in English, whatever language the app interface is set to.
+ * Certificate of completion, 864 x 648 points (4:3 landscape).
+ *
+ * The layout follows the reference design: a navy sheet with a curved white page, a heading and the
+ * language name at the top, a score badge, the recipient's name, one paragraph and two signature blocks.
+ * Two things are filled in from the stored certificate: the language logo in the top-right cut-out, and
+ * the real final-exam score (in the badge and in the paragraph).
+ *
+ * Everything is drawn from the stored [Certificate] record each time it is needed (preview, PDF, image,
+ * Word), nothing is cached as a picture. So a certificate earned with an older version of the app is
+ * shown in this design too. The certificate is always written in English.
  */
 object CertRender {
-    const val W = 842
-    const val H = 595
+    const val W = 864
+    const val H = 648
 
-    private val SHEET = Color.parseColor("#FFF4F5F8")
-    private val FRAME = Color.parseColor("#FFC7CAD6")
-    private val NAVY = Color.parseColor("#FF12294D")
-    private val GOLD = Color.parseColor("#FFF2A71B")
-    private val YELLOW = Color.parseColor("#FFF5B724")
-    private val CYAN = Color.parseColor("#FF1FA3D8")
-    private val INK = Color.parseColor("#FF1C1C1C")
-    private val GREY = Color.parseColor("#FF5A5F6B")
-    private val BLUE_INK = Color.parseColor("#FF2B5AA8")
+    // The design is laid out on a 1152 x 864 grid (the reference image) and scaled to W x H.
+    private const val GRID_W = 1152f
+    private const val GRID_H = 864f
+
+    private val NAVY = Color.parseColor("#FF132144")
+    private val BLACK = Color.parseColor("#FF0A0A0A")
+    private val GREY = Color.parseColor("#FF6E6E6E")
+    private val RULE = Color.parseColor("#FFA9A9A9")
+
+    // Outline of the shapes, as x,y pairs on the grid, traced from the reference and joined with smooth curves.
+    /** Right edge of the navy strip along the left side of the sheet, top to bottom. */
+    private val LEFT_EDGE = floatArrayOf(
+        127f, 0f, 100f, 60f, 80f, 120f, 64f, 180f, 52f, 240f, 45f, 300f, 41f, 360f, 40f, 420f,
+        42f, 480f, 47f, 540f, 56f, 600f, 67f, 660f, 82f, 720f, 101f, 780f, 124f, 840f, 134f, 864f
+    )
+
+    /** Left edge of the navy band at the top, from the top of the sheet down to the corner of its lower edge. */
+    private val BAND_EDGE = floatArrayOf(
+        426f, 0f, 408f, 48f, 395f, 96f, 383f, 144f, 374f, 192f, 367f, 240f, 361f, 288f, 360f, 300f
+    )
+
+    /** Left edge of the navy area on the right: it leaves the band's lower edge and curves down to the bottom. */
+    private val RIGHT_EDGE = floatArrayOf(
+        560f, 301f, 600f, 304f, 631f, 308f, 687f, 320f, 724f, 332f, 777f, 356f, 815f, 380f, 844f, 404f,
+        868f, 428f, 887f, 452f, 903f, 476f, 917f, 500f, 928f, 524f, 937f, 548f, 944f, 572f, 950f, 596f,
+        955f, 620f, 959f, 644f, 962f, 680f, 963f, 716f, 962f, 740f, 960f, 764f, 954f, 800f, 945f, 836f,
+        936f, 860f, 934f, 864f
+    )
+
+    /** The rounded lower-left corner of the white cut-out in the top-right corner. */
+    private val CUTOUT_CORNER = floatArrayOf(
+        1049f, 124.5f, 1025f, 111f, 1001f, 91f, 988f, 71f, 981f, 51f, 978f, 31f, 977f, 0f
+    )
 
     fun newId(): String = "CR-" + UUID.randomUUID().toString().replace("-", "").take(8).uppercase()
 
@@ -49,16 +81,22 @@ object CertRender {
         this.color = color
     }
 
-    private fun poly(canvas: Canvas, color: Int, vararg pts: Float) {
-        val path = Path()
-        path.moveTo(pts[0], pts[1])
-        var i = 2
-        while (i < pts.size) {
-            path.lineTo(pts[i], pts[i + 1])
-            i += 2
+    /** Continues [path] from its current point (the first pair of [pts]) through all the points with a smooth curve. */
+    private fun smoothThrough(path: Path, pts: FloatArray) {
+        val n = pts.size / 2
+        for (i in 0 until n - 1) {
+            val before = maxOf(i - 1, 0)
+            val after = minOf(i + 2, n - 1)
+            val x1 = pts[i * 2]
+            val y1 = pts[i * 2 + 1]
+            val x2 = pts[(i + 1) * 2]
+            val y2 = pts[(i + 1) * 2 + 1]
+            path.cubicTo(
+                x1 + (x2 - pts[before * 2]) / 6f, y1 + (y2 - pts[before * 2 + 1]) / 6f,
+                x2 - (pts[after * 2] - x1) / 6f, y2 - (pts[after * 2 + 1] - y1) / 6f,
+                x2, y2
+            )
         }
-        path.close()
-        canvas.drawPath(path, fill(color))
     }
 
     private fun star(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
@@ -90,130 +128,239 @@ object CertRender {
         return out
     }
 
-    fun draw(canvas: Canvas, c: Certificate) {
-        canvas.drawColor(SHEET)
+    /** Shrinks [p]'s text size until [text] fits in [maxW], but not below [minSize]. */
+    private fun fitSize(p: Paint, text: String, maxW: Float, minSize: Float) {
+        while (p.measureText(text) > maxW && p.textSize > minSize) p.textSize = p.textSize - 1f
+    }
 
-        // Thin frame.
-        val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = FRAME
-            strokeWidth = 1.4f
+    // ---- what the certificate says ----------------------------------------------------------
+
+    /** The language id behind a course id ("my-python-0-1" is a custom syllabus of python). */
+    internal fun baseLanguageId(courseId: String): String =
+        if (Courses.isCustom(courseId)) courseId.split("-").getOrElse(1) { courseId } else courseId
+
+    private fun isCustomSyllabus(c: Certificate): Boolean =
+        Courses.isCustom(c.courseId) || c.courseName.contains("My Syllabus")
+
+    /**
+     * "Java Programming Language". HTML is a markup language, and a syllabus the student built from some
+     * of the topics is named as such, because it does not cover the whole language.
+     */
+    internal fun courseTitle(c: Certificate): String {
+        val name = c.courseName.substringBefore(" - ").replace("My Syllabus", "").trim().ifEmpty { c.courseName }
+        return when {
+            isCustomSyllabus(c) -> "$name Custom Syllabus"
+            baseLanguageId(c.courseId) == "html" -> "$name Markup Language"
+            else -> "$name Programming Language"
         }
-        canvas.drawRect(22f, 22f, W - 22f, H - 22f, frame)
+    }
 
-        // Top-left corner: navy block edged with yellow and cyan.
-        poly(canvas, CYAN, 0f, 0f, 168f, 0f, 0f, 96f)
-        poly(canvas, YELLOW, 0f, 0f, 156f, 0f, 0f, 88f)
-        poly(canvas, NAVY, 0f, 0f, 138f, 0f, 0f, 78f)
+    internal fun bodyText(c: Certificate): String =
+        "For successfully completing the comprehensive examination and demonstrating mastery in the " +
+            "${courseTitle(c)} with a qualifying score of ${c.scorePercent}%."
 
-        // Gold corner brackets, bottom left and bottom right.
-        val bracket = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = GOLD
-            strokeWidth = 4f
-            strokeCap = Paint.Cap.SQUARE
+    private val logoCache = HashMap<String, Bitmap?>()
+
+    /** The language's logo from assets/langlogos, or null when the app has none for it. */
+    private fun logoFor(courseId: String): Bitmap? {
+        val base = baseLanguageId(courseId)
+        if (logoCache.containsKey(base)) return logoCache[base]
+        val bmp = try {
+            Fonts.appContext()?.assets?.open("langlogos/$base.png")?.use { BitmapFactory.decodeStream(it) }
+        } catch (e: Exception) {
+            null
         }
-        canvas.drawLine(22f, H - 22f, 22f, H - 58f, bracket)
-        canvas.drawLine(22f, H - 22f, 58f, H - 22f, bracket)
-        canvas.drawLine(W - 22f, H - 22f, W - 22f, H - 58f, bracket)
-        canvas.drawLine(W - 22f, H - 22f, W - 58f, H - 22f, bracket)
+        logoCache[base] = bmp
+        return bmp
+    }
 
-        // Right ribbon with gold edge lines.
-        val rx1 = W - 172f
-        val rx2 = W - 98f
-        val sealX = (rx1 + rx2) / 2f
-        val sealY = H - 128f
-        canvas.drawRect(rx1, 0f, rx2, sealY, fill(NAVY))
-        val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GOLD; strokeWidth = 1.6f }
-        canvas.drawLine(rx1 + 7f, 0f, rx1 + 7f, sealY, edge)
-        canvas.drawLine(rx2 - 7f, 0f, rx2 - 7f, sealY, edge)
-        // Ribbon tails under the seal.
-        poly(canvas, NAVY, sealX - 30f, sealY + 20f, sealX - 4f, sealY + 20f, sealX - 4f, H - 6f, sealX - 17f, H - 24f, sealX - 30f, H - 6f)
-        poly(canvas, NAVY, sealX + 4f, sealY + 20f, sealX + 30f, sealY + 20f, sealX + 30f, H - 6f, sealX + 17f, H - 24f, sealX + 4f, H - 6f)
+    private fun monogram(base: String): String = when (base) {
+        "kotlin" -> "Kt"
+        "rust" -> "Rs"
+        "cpp" -> "C++"
+        "javascript" -> "JS"
+        else -> base.take(2).replaceFirstChar { it.uppercase() }
+    }
 
-        // Gold seal.
-        val gold = fill(GOLD)
-        for (k in 0 until 28) {
-            val ang = Math.PI * 2 / 28 * k
-            canvas.drawCircle(sealX + (47 * Math.cos(ang)).toFloat(), sealY + (47 * Math.sin(ang)).toFloat(), 6.5f, gold)
+    // ---- drawing --------------------------------------------------------------------------------
+
+    private fun drawSheet(canvas: Canvas) {
+        canvas.drawColor(Color.WHITE)
+        val navy = fill(NAVY)
+
+        // The navy strip down the left side.
+        val strip = Path()
+        strip.moveTo(0f, 0f)
+        strip.lineTo(LEFT_EDGE[0], LEFT_EDGE[1])
+        smoothThrough(strip, LEFT_EDGE)
+        strip.lineTo(0f, GRID_H)
+        strip.close()
+        canvas.drawPath(strip, navy)
+
+        // The navy band across the top that sweeps down the right side.
+        val band = Path()
+        band.moveTo(BAND_EDGE[0], BAND_EDGE[1])
+        smoothThrough(band, BAND_EDGE)
+        band.lineTo(RIGHT_EDGE[0], RIGHT_EDGE[1])
+        smoothThrough(band, RIGHT_EDGE)
+        band.lineTo(GRID_W, GRID_H)
+        band.lineTo(GRID_W, 0f)
+        band.close()
+        canvas.drawPath(band, navy)
+
+        // The white cut-out in the top-right corner that holds the language logo.
+        val cut = Path()
+        cut.moveTo(977f, 0f)
+        cut.lineTo(GRID_W, 0f)
+        cut.lineTo(GRID_W, 212f)
+        cut.lineTo(1116f, 212f)
+        cut.lineTo(1135f, 125f)
+        cut.lineTo(CUTOUT_CORNER[0], CUTOUT_CORNER[1])
+        smoothThrough(cut, CUTOUT_CORNER)
+        cut.close()
+        canvas.drawPath(cut, fill(Color.WHITE))
+    }
+
+    private fun drawLogo(canvas: Canvas, c: Certificate) {
+        val box = RectF(1032f, 16f, 1116f, 100f)
+        val logo = logoFor(c.courseId)
+        if (logo != null) {
+            canvas.drawBitmap(logo, null, box, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            return
         }
-        canvas.drawCircle(sealX, sealY, 46f, gold)
-        canvas.drawCircle(sealX, sealY, 35f, fill(NAVY))
+        // No logo file for this language: a navy tile with its short name.
+        canvas.drawRoundRect(box, 18f, 18f, fill(NAVY))
+        val text = monogram(baseLanguageId(c.courseId))
+        val p = paint(40f, Color.WHITE, Fonts.robotoBold, 0f, Paint.Align.CENTER)
+        fitSize(p, text, 66f, 14f)
+        canvas.drawText(text, box.centerX(), box.centerY() + p.textSize * 0.355f, p)
+    }
+
+    private fun drawBadge(canvas: Canvas, percent: Int) {
+        val cx = 221f
+        val cy = 194f
+        val navy = fill(NAVY)
+        val white = fill(Color.WHITE)
+
+        // Two ribbon tails under the badge, angled outwards.
+        for (side in intArrayOf(-1, 1)) {
+            canvas.save()
+            val pivotX = cx + side * 22f
+            canvas.rotate(-side * 14f, pivotX, cy + 44f)
+            val tail = Path()
+            tail.moveTo(pivotX - 20f, cy + 40f)
+            tail.lineTo(pivotX + 20f, cy + 40f)
+            tail.lineTo(pivotX + 20f, cy + 106f)
+            tail.lineTo(pivotX, cy + 90f)
+            tail.lineTo(pivotX - 20f, cy + 106f)
+            tail.close()
+            canvas.drawPath(tail, navy)
+            val stripe = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                strokeWidth = 2.2f
+                style = Paint.Style.STROKE
+            }
+            canvas.drawLine(pivotX - 9f, cy + 58f, pivotX - 9f, cy + 92f, stripe)
+            canvas.restore()
+        }
+
+        // The scalloped disc.
+        val disc = Path()
+        val steps = 360
+        for (i in 0..steps) {
+            val a = Math.PI * 2 * i / steps
+            val r = 64.0 + 2.6 * Math.cos(a * 22)
+            val x = cx + (r * Math.cos(a)).toFloat()
+            val y = cy + (r * Math.sin(a)).toFloat()
+            if (i == 0) disc.moveTo(x, y) else disc.lineTo(x, y)
+        }
+        disc.close()
+        canvas.drawPath(disc, navy)
+
+        // A thin ring, laurel leaves on both sides, three stars on top and one below.
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
             style = Paint.Style.STROKE
-            color = GOLD
-            strokeWidth = 1.8f
+            strokeWidth = 1.5f
         }
-        canvas.drawCircle(sealX, sealY, 31f, ring)
-        star(canvas, sealX, sealY - 15f, 6.5f, GOLD)
-        canvas.drawText("CRACKED", sealX, sealY + 6f, paint(9.5f, Color.WHITE, Fonts.poppinsBold, 0.08f, Paint.Align.CENTER))
-        canvas.drawText("VERIFIED", sealX, sealY + 19f, paint(6.5f, GOLD, Fonts.poppinsMedium, 0.25f, Paint.Align.CENTER))
+        canvas.drawCircle(cx, cy, 57f, ring)
+        for (side in intArrayOf(-1, 1)) {
+            for (k in 0 until 9) {
+                val deg = 118.0 + k * 15.0
+                val phi = if (side < 0) deg else 180.0 - deg
+                val rad = Math.toRadians(phi)
+                canvas.save()
+                canvas.translate(cx + (47.0 * Math.cos(rad)).toFloat(), cy + (47.0 * Math.sin(rad)).toFloat())
+                canvas.rotate((phi + 90.0 + side * -25.0).toFloat())
+                canvas.drawOval(RectF(-2.7f, -6.2f, 2.7f, 6.2f), white)
+                canvas.restore()
+            }
+        }
+        star(canvas, cx, cy - 50f, 6.5f, Color.WHITE)
+        star(canvas, cx - 19f, cy - 46f, 5f, Color.WHITE)
+        star(canvas, cx + 19f, cy - 46f, 5f, Color.WHITE)
+        star(canvas, cx, cy + 50f, 6f, Color.WHITE)
 
-        // Faint "verified" stamp behind the text.
+        // The real score.
+        val score = "$percent%"
+        val big = paint(31f, Color.WHITE, Fonts.robotoBold, 0f, Paint.Align.CENTER)
+        fitSize(big, score, 80f, 18f)
+        canvas.drawText(score, cx, 203f, big)
+        canvas.drawText("SCORE", cx, 220f, paint(15.5f, Color.WHITE, Fonts.robotoRegular, 0.05f, Paint.Align.CENTER))
+    }
+
+    fun draw(canvas: Canvas, c: Certificate) {
         canvas.save()
-        canvas.rotate(-16f, 380f, 452f)
-        val stamp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = Color.parseColor("#33789BB5")
-            strokeWidth = 3f
+        canvas.scale(W / GRID_W, H / GRID_H)
+        drawSheet(canvas)
+        drawLogo(canvas, c)
+        drawBadge(canvas, c.scorePercent)
+
+        // Heading and language, white on the navy band.
+        val heading = paint(41f, Color.WHITE, Fonts.robotoBold, 0.215f)
+        canvas.drawText("CERTIFICATE", 489f, 129f, heading)
+        canvas.drawText("OF COMPLETION", 489f, 171f, heading)
+        val subtitle = paint(23f, Color.WHITE, Fonts.robotoRegular)
+        val language = courseTitle(c).uppercase()
+        fitSize(subtitle, language, 450f, 12f)
+        canvas.drawText(language, 489f, 209f, subtitle)
+
+        // Recipient.
+        val small = paint(16.5f, BLACK, Fonts.robotoRegular)
+        canvas.drawText("THIS IS", 184f, 469f, small)
+        canvas.drawText("PROUDLY PRESENTED TO", 184f, 493f, small)
+        val name = c.holder.uppercase()
+        val namePaint = paint(63f, NAVY, Fonts.robotoBold)
+        fitSize(namePaint, name, 700f, 26f)
+        canvas.drawText(name, 183f, 571f, namePaint)
+
+        val body = paint(15.5f, BLACK, Fonts.robotoRegular)
+        var y = 609f
+        for (line in wrapLines(bodyText(c), body, 590f).take(3)) {
+            canvas.drawText(line, 184f, y, body)
+            y += 23f
         }
-        canvas.drawCircle(380f, 452f, 52f, stamp)
-        canvas.drawCircle(380f, 452f, 44f, stamp.apply { strokeWidth = 1.2f })
-        canvas.drawText("VERIFIED", 380f, 462f, paint(26f, Color.parseColor("#33789BB5"), Fonts.poppinsBold, 0.05f, Paint.Align.CENTER))
+
+        // Signatures.
+        val leftScript = "Cracked Engineering"
+        val script = paint(46f, BLACK, Fonts.script)
+        fitSize(script, leftScript, 182f, 20f)
+        canvas.drawText(leftScript, 185f, 764f, script)
+        canvas.drawText("Cracked", 463f, 764f, script)
+        val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = RULE
+            strokeWidth = 1.6f
+        }
+        canvas.drawLine(185f, 774.5f, 370f, 774.5f, rule)
+        canvas.drawLine(462f, 774.5f, 648f, 774.5f, rule)
+        val role = paint(14.8f, BLACK, Fonts.robotoBold)
+        canvas.drawText("Director of Engineering", 184f, 798f, role)
+        canvas.drawText("Lead Instructor / Examiner", 463f, 798f, role)
+        val fine = paint(10.5f, GREY, Fonts.robotoRegular)
+        val month = SimpleDateFormat("MMM, yyyy", Locale.ENGLISH).format(Date(c.issuedMillis))
+        canvas.drawText("Date: $month", 184f, 819f, fine)
+        canvas.drawText("Validation Seen", 463f, 819f, fine)
         canvas.restore()
-
-        val left = 64f
-
-        // Heading: small caps line over a large serif word, as in the reference.
-        canvas.drawText("CERTIFICATE OF", left, 118f, paint(22f, GREY, Fonts.timesRegular, 0.04f))
-        canvas.drawText("COMPLETION", left, 174f, paint(54f, INK, Fonts.timesRegular, 0.01f))
-
-        // Recipient in blue script on a dotted line.
-        val namePaint = paint(52f, BLUE_INK, Fonts.script)
-        while (namePaint.measureText(c.holder) > 500f && namePaint.textSize > 20f) {
-            namePaint.textSize = namePaint.textSize - 2f
-        }
-        canvas.drawText(c.holder, left, 238f, namePaint)
-        val dots = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#FF9AA0AE")
-            strokeWidth = 1.4f
-            style = Paint.Style.STROKE
-            pathEffect = DashPathEffect(floatArrayOf(2f, 4f), 0f)
-        }
-        canvas.drawLine(left, 262f, left + 520f, 262f, dots)
-        canvas.drawText(c.email, left, 280f, paint(10f, GREY, Fonts.poppinsRegular))
-
-        canvas.drawText("has successfully completed the course:", left, 314f, paint(13.5f, GREY, Fonts.poppinsRegular))
-        val coursePaint = paint(23f, INK, Fonts.poppinsMedium, 0.02f)
-        val courseText = c.courseName.replace("My Syllabus", "Custom Syllabus").uppercase()
-        while (coursePaint.measureText(courseText) > 520f && coursePaint.textSize > 12f) {
-            coursePaint.textSize = coursePaint.textSize - 1f
-        }
-        canvas.drawText(courseText, left, 348f, coursePaint)
-        canvas.drawText(
-            "Final examination score: ${c.scorePercent}%",
-            left, 372f, paint(12.5f, BLUE_INK, Fonts.poppinsMedium)
-        )
-
-        val citePaint = paint(11.5f, GREY, Fonts.poppinsRegular)
-        var y = 398f
-        for (line in wrapLines(c.citation.replace("My Syllabus", "Custom Syllabus"), citePaint, 500f).take(3)) {
-            canvas.drawText(line, left, y, citePaint)
-            y += 17f
-        }
-
-        // Footer: date and code on the left, signature on the right.
-        val date = SimpleDateFormat("d MMMM yyyy", Locale.ENGLISH).format(Date(c.issuedMillis))
-        val small = paint(11f, GREY, Fonts.poppinsRegular)
-        canvas.drawText("Date: $date", left, H - 62f, small)
-        canvas.drawText("Certificate Code: ${c.id}", left, H - 44f, small)
-
-        val sigX = 470f
-        canvas.drawText("Cracked", sigX, H - 70f, paint(34f, INK, Fonts.script))
-        val sigLine = Paint().apply { color = Color.parseColor("#FF9AA0AE"); strokeWidth = 1f }
-        canvas.drawLine(sigX - 6f, H - 60f, sigX + 170f, H - 60f, sigLine)
-        canvas.drawText("Cracked Learning", sigX, H - 44f, paint(11f, INK, Fonts.poppinsBold))
-        canvas.drawText("Course Authority", sigX, H - 30f, paint(10f, GREY, Fonts.poppinsRegular))
     }
 
     fun bitmap(c: Certificate, scale: Float): Bitmap {

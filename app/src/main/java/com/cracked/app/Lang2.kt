@@ -141,7 +141,7 @@ internal val BN_EXTRA: Map<String, String> = mapOf(
 internal val BN_RULES: List<Pair<Regex, String>> = listOf(
     Regex("^TOPIC (\\d+) OF (\\d+)$") to "টপিক $1 / $2",
     Regex("^LEVEL (\\d+) OF (\\d+)$") to "লেভেল $1 / $2",
-    Regex("^PROBLEM (\\d+) OF (\\d+)\\s+\\|\\s+(\\d+) PTS\\s+\\|\\s+ONE ATTEMPT$") to "সমস্যা $1 / $2  |  $3 পয়েন্ট  |  একবারই চেষ্টা",
+    Regex("^PROBLEM (\\d+) OF (\\d+)\\s+\\|\\s+(\\d+) PTS$") to "সমস্যা $1 / $2  |  $3 পয়েন্ট",
     Regex("^QUESTION (\\d+) OF (\\d+)$") to "প্রশ্ন $1 / $2",
     Regex("^STREAK: (\\d+) DAYS$") to "স্ট্রিক: $1 দিন",
     Regex("^SCORE (\\d+)/(\\d+)$") to "স্কোর $1/$2",

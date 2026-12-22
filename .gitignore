@@ -11,3 +11,17 @@ captures/
 app/libs/
 *.jks
 *.keystore
+
+# Signing material and secrets: never commit these. Use local files or CI secrets.
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+key.properties
+signing.properties
+.env
+.env.*
+credentials*.json
+service-account*.json
+secrets.*

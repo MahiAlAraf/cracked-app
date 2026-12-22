@@ -177,7 +177,6 @@ fun ExamScreen(cid: String, go: (Nav) -> Unit, back: () -> Unit) {
                     if (percent >= 70 && AppState.certs.none { it.courseId == cid }) {
                         issuing = true
                         scope.launch {
-                            val citation = Ai.citation(AppState.name, course.name, percent)
                             AppState.issueCertificate(
                                 Certificate(
                                     id = CertRender.newId(),
@@ -187,7 +186,7 @@ fun ExamScreen(cid: String, go: (Nav) -> Unit, back: () -> Unit) {
                                     email = AppState.email,
                                     scorePercent = percent,
                                     issuedMillis = System.currentTimeMillis(),
-                                    citation = citation
+                                    citation = "" // The new certificate design has no citation line.
                                 )
                             )
                             issuing = false
